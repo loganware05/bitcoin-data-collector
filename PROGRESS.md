@@ -1,5 +1,9 @@
 # Progress
 
+## Prospective paper cohort · approved December 2
+
+Issue #39 fixes 672 consecutive 15-minute market openings from 2026-12-02 10:00 UTC through 2026-12-09 10:00 UTC (exclusive). Both five-contract rules are frozen at PR #38. Scoring is scheduled for December 9 at 10:30 UTC. The forward verdict is pending observation.
+
 ## Current status (2026-12-02)
 
 - Sprint #37 completed the frozen paper evaluation. Over 480 scheduled holdout windows the distance and velocity rules reached $1 net in 158 and 141 windows. Both lost money on modeled early exits.

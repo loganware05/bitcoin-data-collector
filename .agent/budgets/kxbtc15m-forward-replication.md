@@ -1,0 +1,4 @@
+Approved 2026-12-02 09:45 UTC. Limits: six active hours, eight iterations, two failed validation cycles, zero paid data/API purchases. Passive observation excluded.
+Cycle 1: locked cohort and frozen code hashes on issue #39 before opening. Failed cycles 0.
+Cycle 2: first suite found that an empty label mask discarded columns. One failed validation cycle. Corrected boolean selection and retained the empty-label and zero-coverage regression tests.
+Cycle 3: 120 tests passed, archived rehearsal scored six scenarios and both settlement diagnostics with 40 labeled contracts, NorthStar review returned zero verified findings. One failed validation cycle total, about five active minutes, no incremental data/API cost. One-time closeout scheduled at 2026-12-09 10:30 UTC. Remaining budget reserved for final evidence.

@@ -1,0 +1,12 @@
+{
+  "issue": 39,
+  "start": "2026-12-02T10:00:00Z",
+  "end_exclusive": "2026-12-09T10:00:00Z",
+  "scheduled_windows": 672,
+  "historical_training_end_exclusive": "2026-11-27T00:00:00Z",
+  "historical_manifest_sha256": "b3c4c48ca1867a9dd5fc29ed5989a15c0a56af27a47fccb93768df20cea679d0",
+  "source_sha256": {
+    "kxbtc15m_replay.py": "70ff9c76cbb8f0eeb82a9bd8680e5ebbf380b906d16370b4fa6504e0d9880c4f",
+    "kxbtc15m_study.py": "5c8f96a62327269f6f859c78ad14499db83f66d7833207d202a01fc530329656"
+  }
+}
