@@ -110,3 +110,20 @@ These scripts must never enable live orders or set `approved_for_execution: true
 Phase A must pass on non-fixture data before paper trades count as edge evidence.
 Daily LaunchAgent `com.verdant.btc-kalshi.execution-gate-paper-tick` is required for continuous 30d paper.
 Evidence packet: `.agent/evidence/xrv-pilot-b-paper-continuity/`.
+
+## Frozen KXBTC15M paper study (#37)
+
+From the study worktree, run the offline fixture suite with
+`python3 -m pytest tests/test_kxbtc15m_distance_velocity.py -q`.
+To reproduce the evidence using the original frozen input bundle on the Captain's host:
+
+```bash
+python3 scripts/research/kxbtc15m_study.py ~/.local/share/northstar-study-37 /tmp/kxbtc15m-study-repeat
+```
+
+The bundle contains ticks.gz (one filename, original SHA256 and payload per line),
+labels.json (frozen settled outcomes), method.json (locked v7), and v7/ (the
+archived 20261123T020331Z run). Recreate the tick bundle with
+`python3 scripts/research/freeze_kxbtc15m.py /Volumes/Verdant_AI/btc_kalshi/live_outputs/kxbtc15m /tmp/ticks.gz`.
+Compare the source manifest digest and result JSON with the sprint evidence.
+The mutable daily label export must match the recorded hash for exact reproduction.

@@ -1,0 +1,58 @@
+{
+  "base_ref": "",
+  "context_pack_path": ".agent/evidence/code-review/study37-final/context-pack.json",
+  "created_at": "2026-12-02T09:29:35Z",
+  "findings": [
+    {
+      "category": "noise",
+      "confidence": 0.2,
+      "detail": "Placeholder low-signal nit used to exercise discard rules.",
+      "discard_reason": "missing_evidence_paths",
+      "evidence_paths": [],
+      "id": "noise-style-nit",
+      "severity": "low",
+      "skill": "code-reviewer",
+      "status": "discarded",
+      "suggested_fix": "",
+      "title": "Style nit without evidence"
+    }
+  ],
+  "head_ref": "HEAD",
+  "plan_id": "kxbtc15m-distance-velocity",
+  "provenance": {
+    "boundary": {
+      "candidates": 0,
+      "enabled": true,
+      "notes": [
+        "boundary check: 4 file(s) checked against inode store"
+      ]
+    },
+    "candidates_source": "specialists",
+    "github_review_posted": false,
+    "hermetic": true,
+    "invoke_model": false,
+    "pipeline": "northstar.review.v1"
+  },
+  "repository": "/Users/loganware/btc-study-37",
+  "run_id": "study37-final",
+  "schema_version": "northstar.code_review_report.v1",
+  "status": "completed",
+  "summary": {
+    "discarded": 1,
+    "domains": [
+      "docs",
+      "python",
+      "tests"
+    ],
+    "findings_total": 1,
+    "intent_artifact": "/Users/loganware/btc-study-37/IMPLEMENTATION_PLAN.md",
+    "skills_invoked": [
+      "code-reviewer",
+      "testing-validation",
+      "adversarial-reviewer",
+      "review-fix-loop"
+    ],
+    "unverified": 0,
+    "verified": 0
+  }
+}

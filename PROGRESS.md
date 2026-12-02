@@ -1,6 +1,13 @@
 # Progress
 
-## Current status (2026-11-16)
+## Current status (2026-12-02)
+
+- Sprint #37 completed the frozen paper evaluation. Over 480 scheduled holdout windows the distance and velocity rules reached $1 net in 158 and 141 windows. Both lost money on modeled early exits.
+- Phase A results depend on return definition. The per-tick diagnostic failed; the grouped after-cost settlement replay passed over 828 contracts and eleven labeled days. Forward confirmation is outstanding. Live execution remains denied.
+- Both paper clocks were day 16 on December 2. Continue the hourly 30-day/OOS review. Carry weekly retrain #4, Compass and Sellbird separately.
+- [Captain packet](.agent/evidence/kxbtc15m-distance-velocity/SUMMARY.md)
+
+## Historical status (2026-11-16)
 
 - KXBTC15M verified index + labels: **shipped** (PRs #32–#35)
 - CF BRTI edge ticks accruing (`cf_benchmarks`)
@@ -18,7 +25,7 @@ Evidence: `.agent/evidence/kxbtc15m-phase-a-attempt-20261116/`
 
 ## Standing next steps (do not bury)
 
-- [ ] Continue edge-day accrual to ≥14; re-run Phase A
+- [x] Accrue ≥14 verified edge days and re-run Phase A (#37)
 - [ ] Hourly `paper_buy_no_v1` → 30d / OOS
 - [ ] Keep live money denied
 - [ ] Sellbird train + ≤50 outbound from `docs/promotion/`
