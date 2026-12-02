@@ -1,0 +1,693 @@
+{
+  "approved_for_execution": false,
+  "audit": {
+    "files": 74045,
+    "manifest_sha256": "b3c4c48ca1867a9dd5fc29ed5989a15c0a56af27a47fccb93768df20cea679d0",
+    "duplicates": 0,
+    "sources": {
+      "cf_benchmarks": 60827,
+      "exchange_spot_proxy": 8979,
+      "unavailable": 911
+    },
+    "split": "2026-11-27 00:00:00+00:00",
+    "verified_rows": 60819,
+    "observed_verified_days": 16,
+    "no_usable_book_or_index": 8,
+    "valid_depth_fields": [],
+    "settlement_label_export": "2026-12-02T09:05:34.920027+00:00",
+    "markets": 1205,
+    "median_gap_s": 16.73168110847473,
+    "gaps_over_30": 208,
+    "observed_fee": {
+      "0.02": 60819
+    }
+  },
+  "phase": {
+    "label_file_sha256": "71800dfcea7f3dc01ca4900804be47880a4db8b0cab97c7884aff8fe03bae9f1",
+    "joined_contracts": 892,
+    "all": {
+      "n": 828,
+      "labeled_rows": 44938,
+      "labeled_contracts": 892,
+      "complete_entry_quotes": 828,
+      "passed": true,
+      "calibration_brier": 0.15989038552290372,
+      "labeled_days": 11,
+      "mean_return": 0.3334616555037446
+    },
+    "verified": {
+      "n": 828,
+      "labeled_rows": 44938,
+      "labeled_contracts": 892,
+      "complete_entry_quotes": 828,
+      "passed": true,
+      "calibration_brier": 0.15989038552290372,
+      "labeled_days": 11,
+      "mean_return": 0.3334616555037446
+    }
+  },
+  "near_even": [
+    {
+      "group": "minus20",
+      "markets": 300,
+      "fraction": 0.2975837449587449,
+      "yes_bid": 0.40473286835386835,
+      "yes_ask": 0.41437995872183375,
+      "day_ci": [
+        0.23156269273054986,
+        0.36458572500945385
+      ]
+    },
+    {
+      "group": "plus20",
+      "markets": 306,
+      "fraction": 0.23822336059216104,
+      "yes_bid": 0.5983877018605583,
+      "yes_ask": 0.6081067998681513,
+      "day_ci": [
+        0.1989569898693285,
+        0.27843154615729865
+      ]
+    },
+    {
+      "group": "wider",
+      "markets": 455,
+      "fraction": 0.048506713738291754,
+      "yes_bid": 0.4939914522723071,
+      "yes_ask": 0.5009909994407801,
+      "day_ci": [
+        0.038279033859219776,
+        0.058953235817362615
+      ]
+    },
+    {
+      "group": "within20",
+      "markets": 403,
+      "fraction": 0.39681716908826126,
+      "yes_bid": 0.4963349671251583,
+      "yes_ask": 0.5061689321181727,
+      "day_ci": [
+        0.3679771661161229,
+        0.422179731606009
+      ]
+    }
+  ],
+  "strata": [
+    {
+      "group": "('minus20', 'final minute', 'high')",
+      "markets": 14,
+      "fraction": 0.07142857142857142,
+      "yes_bid": 0.3210476190476191,
+      "yes_ask": 0.32804761904761914,
+      "day_ci": [
+        0.0,
+        0.13043478260869565
+      ]
+    },
+    {
+      "group": "('minus20', 'final minute', 'low')",
+      "markets": 30,
+      "fraction": 0.06666666666666667,
+      "yes_bid": 0.16648333333333332,
+      "yes_ask": 0.17110000000000003,
+      "day_ci": [
+        0.0,
+        0.13427927927927924
+      ]
+    },
+    {
+      "group": "('minus20', '1\u20135 min', 'high')",
+      "markets": 46,
+      "fraction": 0.1956521739130435,
+      "yes_bid": 0.3856231884057971,
+      "yes_ask": 0.3949057971014493,
+      "day_ci": [
+        0.022988505747126436,
+        0.28248587570621464
+      ]
+    },
+    {
+      "group": "('minus20', '1\u20135 min', 'low')",
+      "markets": 71,
+      "fraction": 0.14530516431924884,
+      "yes_bid": 0.31606361072417416,
+      "yes_ask": 0.3256753598514162,
+      "day_ci": [
+        0.08552631578947369,
+        0.2230412581699345
+      ]
+    },
+    {
+      "group": "('minus20', 'over 5 min', 'high')",
+      "markets": 128,
+      "fraction": 0.32645089285714285,
+      "yes_bid": 0.4370619419642857,
+      "yes_ask": 0.4470619419642857,
+      "day_ci": [
+        0.24326779967819792,
+        0.40238939547450175
+      ]
+    },
+    {
+      "group": "('minus20', 'over 5 min', 'low')",
+      "markets": 196,
+      "fraction": 0.3058075286391613,
+      "yes_bid": 0.412429182495509,
+      "yes_ask": 0.42242918249550904,
+      "day_ci": [
+        0.23110176208767758,
+        0.39470321732891567
+      ]
+    },
+    {
+      "group": "('minus20', 'over 5 min', 'unavailable')",
+      "markets": 86,
+      "fraction": 0.47093023255813954,
+      "yes_bid": 0.4437403100775193,
+      "yes_ask": 0.4537403100775196,
+      "day_ci": [
+        0.39607843137254906,
+        0.5435606060606061
+      ]
+    },
+    {
+      "group": "('plus20', 'final minute', 'high')",
+      "markets": 14,
+      "fraction": 0.0,
+      "yes_bid": 0.6616190476190477,
+      "yes_ask": 0.669142857142857,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('plus20', 'final minute', 'low')",
+      "markets": 35,
+      "fraction": 0.02857142857142857,
+      "yes_bid": 0.8967357142857143,
+      "yes_ask": 0.9011142857142858,
+      "day_ci": [
+        0.0,
+        0.06382978723404255
+      ]
+    },
+    {
+      "group": "('plus20', '1\u20135 min', 'high')",
+      "markets": 50,
+      "fraction": 0.10666666666666666,
+      "yes_bid": 0.6003466666666667,
+      "yes_ask": 0.6101066666666667,
+      "day_ci": [
+        0.03715448402948404,
+        0.1724137931034483
+      ]
+    },
+    {
+      "group": "('plus20', '1\u20135 min', 'low')",
+      "markets": 82,
+      "fraction": 0.10315040650406503,
+      "yes_bid": 0.6884834494773518,
+      "yes_ask": 0.6980156794425086,
+      "day_ci": [
+        0.03606770833333334,
+        0.20551801801801803
+      ]
+    },
+    {
+      "group": "('plus20', '1\u20135 min', 'unavailable')",
+      "markets": 1,
+      "fraction": 0.0,
+      "yes_bid": 0.66,
+      "yes_ask": 0.67,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('plus20', 'over 5 min', 'high')",
+      "markets": 148,
+      "fraction": 0.25360360360360357,
+      "yes_bid": 0.5770067567567568,
+      "yes_ask": 0.5870067567567568,
+      "day_ci": [
+        0.16512345679012344,
+        0.3031429624456859
+      ]
+    },
+    {
+      "group": "('plus20', 'over 5 min', 'low')",
+      "markets": 184,
+      "fraction": 0.2539090287731592,
+      "yes_bid": 0.5876026088947285,
+      "yes_ask": 0.5976026088947285,
+      "day_ci": [
+        0.20628444763958784,
+        0.32506706908115357
+      ]
+    },
+    {
+      "group": "('plus20', 'over 5 min', 'unavailable')",
+      "markets": 95,
+      "fraction": 0.5105263157894737,
+      "yes_bid": 0.5337017543859649,
+      "yes_ask": 0.543701754385965,
+      "day_ci": [
+        0.43011363636363636,
+        0.5721153846153846
+      ]
+    },
+    {
+      "group": "('wider', 'final minute', 'high')",
+      "markets": 179,
+      "fraction": 0.0,
+      "yes_bid": 0.47118715083798884,
+      "yes_ask": 0.47272858472998136,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('wider', 'final minute', 'low')",
+      "markets": 302,
+      "fraction": 0.0016556291390728477,
+      "yes_bid": 0.4987293046357616,
+      "yes_ask": 0.5002604856512142,
+      "day_ci": [
+        0.0,
+        0.004901960784313725
+      ]
+    },
+    {
+      "group": "('wider', 'final minute', 'unavailable')",
+      "markets": 3,
+      "fraction": 0.0,
+      "yes_bid": 0.9803333333333333,
+      "yes_ask": 0.9813333333333333,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('wider', '1\u20135 min', 'high')",
+      "markets": 313,
+      "fraction": 0.029886496180425885,
+      "yes_bid": 0.4773234956470579,
+      "yes_ask": 0.4820941244946037,
+      "day_ci": [
+        0.022591595893888157,
+        0.038983586606893834
+      ]
+    },
+    {
+      "group": "('wider', '1\u20135 min', 'low')",
+      "markets": 396,
+      "fraction": 0.008790129623462956,
+      "yes_bid": 0.4811239235862342,
+      "yes_ask": 0.4858594616522646,
+      "day_ci": [
+        0.002646296540614107,
+        0.01521115324641773
+      ]
+    },
+    {
+      "group": "('wider', '1\u20135 min', 'unavailable')",
+      "markets": 8,
+      "fraction": 0.0,
+      "yes_bid": 0.574,
+      "yes_ask": 0.5774375,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('wider', 'over 5 min', 'high')",
+      "markets": 385,
+      "fraction": 0.07696648401382394,
+      "yes_bid": 0.49349324186965476,
+      "yes_ask": 0.5019666592450718,
+      "day_ci": [
+        0.06608537324456797,
+        0.08924952882465836
+      ]
+    },
+    {
+      "group": "('wider', 'over 5 min', 'low')",
+      "markets": 440,
+      "fraction": 0.06538863713724746,
+      "yes_bid": 0.4958712681962687,
+      "yes_ask": 0.5047612243769557,
+      "day_ci": [
+        0.05031128920610182,
+        0.07682526624094499
+      ]
+    },
+    {
+      "group": "('wider', 'over 5 min', 'unavailable')",
+      "markets": 302,
+      "fraction": 0.28306527909176915,
+      "yes_bid": 0.4905372516556291,
+      "yes_ask": 0.5004826158940398,
+      "day_ci": [
+        0.2385389159052952,
+        0.31217843459222766
+      ]
+    },
+    {
+      "group": "('within20', 'final minute', 'high')",
+      "markets": 39,
+      "fraction": 0.059829059829059825,
+      "yes_bid": 0.5404337606837607,
+      "yes_ask": 0.5491111111111111,
+      "day_ci": [
+        0.0,
+        0.1345197740112994
+      ]
+    },
+    {
+      "group": "('within20', 'final minute', 'low')",
+      "markets": 87,
+      "fraction": 0.032567049808429116,
+      "yes_bid": 0.5174645593869731,
+      "yes_ask": 0.5241063218390805,
+      "day_ci": [
+        0.00626178504085481,
+        0.0748604218362282
+      ]
+    },
+    {
+      "group": "('within20', 'final minute', 'unavailable')",
+      "markets": 1,
+      "fraction": 0.0,
+      "yes_bid": 0.65,
+      "yes_ask": 0.66,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('within20', '1\u20135 min', 'high')",
+      "markets": 110,
+      "fraction": 0.17860389610389607,
+      "yes_bid": 0.48346612554112556,
+      "yes_ask": 0.4930882034632035,
+      "day_ci": [
+        0.11298412698412698,
+        0.23269656699889255
+      ]
+    },
+    {
+      "group": "('within20', '1\u20135 min', 'low')",
+      "markets": 166,
+      "fraction": 0.20468134609700872,
+      "yes_bid": 0.4918211221509414,
+      "yes_ask": 0.5016205009849588,
+      "day_ci": [
+        0.13674057174057175,
+        0.2899222170326067
+      ]
+    },
+    {
+      "group": "('within20', '1\u20135 min', 'unavailable')",
+      "markets": 1,
+      "fraction": 0.0,
+      "yes_bid": 0.66,
+      "yes_ask": 0.67,
+      "day_ci": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "group": "('within20', 'over 5 min', 'high')",
+      "markets": 246,
+      "fraction": 0.3619106277642863,
+      "yes_bid": 0.5022518081511984,
+      "yes_ask": 0.5123331089642066,
+      "day_ci": [
+        0.294879367776564,
+        0.4478236159783779
+      ]
+    },
+    {
+      "group": "('within20', 'over 5 min', 'low')",
+      "markets": 307,
+      "fraction": 0.43068777878436476,
+      "yes_bid": 0.4951658315261967,
+      "yes_ask": 0.5051658315261968,
+      "day_ci": [
+        0.3697982016487687,
+        0.4826972179846032
+      ]
+    },
+    {
+      "group": "('within20', 'over 5 min', 'unavailable')",
+      "markets": 295,
+      "fraction": 0.6037288135593221,
+      "yes_bid": 0.49146723163841816,
+      "yes_ask": 0.5014672316384181,
+      "day_ci": [
+        0.5765700483091788,
+        0.623587570621469
+      ]
+    }
+  ],
+  "correlation": {
+    "markets": 456,
+    "mean": 0.6859274261054522,
+    "day_ci": [
+      0.6554620996480236,
+      0.7085236838957204
+    ]
+  },
+  "prediction": {
+    "train": 34193,
+    "holdout": 20288,
+    "baseline_rmse": 0.06773245022581811,
+    "velocity_rmse": 0.06361251020362897
+  },
+  "final_minute_prediction": {
+    "train": 1851,
+    "holdout": 1090,
+    "baseline_rmse": 0.11857001707124099,
+    "velocity_rmse": 0.11583153582542371
+  },
+  "rollover": {
+    "pairs": 1070,
+    "observed_markets": 1205,
+    "next_opening_tick_change": {
+      "train": 651,
+      "holdout": 413,
+      "baseline_rmse": 0.03321412197517192,
+      "velocity_rmse": 0.033072315879913904
+    }
+  },
+  "v7": {
+    "method_sha256": "7c182a78da75bb00279d9e91eb9a334e6a1080cf05974b952773a4ae97954b6c",
+    "archive_inputs": {
+      "run_meta.partial.json": "6ebdca8eb6212bf85e2e3ff95db6a3e5619ba75e346f1910e15a74832bfc6f5d",
+      "summary_KXBTC15M-26NOV222115-15.json": "253bf0256652ea365fca219b249edd30b60b7f569595338ad64790a3a045119f",
+      "summary_KXBTC15M-26NOV222130-30.json": "3fc97bf71147100dcdcd1dbf3aa74d1e2756deb5946246ef908d74ae8e5f5ea6",
+      "summary_KXBTC15M-26NOV222145-45.json": "ef893cf79c4f31beed9276cede9bcabc5736151b81d96a71edc687644ead27b2",
+      "summary_KXBTC15M-26NOV222200-00.json": "dd62bae13c2fcac6fdd6fcf4d8838352c6501a91a4674c8a459504a9b7340d82",
+      "summary_KXBTC15M-26NOV222215-15.json": "7188a6fcc6d631dcc4a62ae46698e622001b3f5b49a50e2242c15006b8c11a86",
+      "summary_KXBTC15M-26NOV222230-30.json": "438ee34b5231d5b393aa50d598e08f94d0dd3e974c3979f9b8c6b5f444bb06ae",
+      "summary_KXBTC15M-26NOV222245-45.json": "c3ea865fbf2fa42caa4fce93ae59cf8f804301cba4bcf114d4b70b5db455deb8",
+      "summary_KXBTC15M-26NOV222300-00.json": "eb7c7a4ca1ae87a70f81baa8db8d03ec8da226232759928de70b239fed36e3c8",
+      "summary_KXBTC15M-26NOV222315-15.json": "bbab08efa6ab84027a59b90738d77bfb87049043da2ae7ccb0d94865395a95b6",
+      "summary_KXBTC15M-26NOV222330-30.json": "20a596128e03416ac515b7c2d6dd67de999fbdee0d8418bb7ccb1c9ab3a0f7cf",
+      "summary_KXBTC15M-26NOV222345-45.json": "8622700d153a1a28fa8c3d0cd656ec2e8bffb1c90b8cd757a27c4a51972b35c2",
+      "ticks_KXBTC15M-26NOV222115-15.jsonl": "b732f6fde61d675a08873c89ad30a842e80e5229127dc04c05d91b8d60771201",
+      "ticks_KXBTC15M-26NOV222130-30.jsonl": "673f7c221898a81044a2ab1be1bc16243994b0449c333bfa268cf7b3f2bf942f",
+      "ticks_KXBTC15M-26NOV222145-45.jsonl": "2996afd020c77408dc8176fdc31f462ee2a9e4ec6c49ffd2a2ae02ebf6172bf1",
+      "ticks_KXBTC15M-26NOV222200-00.jsonl": "700d661f8957661bee2d15cbadff93648c242ee5bbfbb7f42392349ea8da57c9",
+      "ticks_KXBTC15M-26NOV222215-15.jsonl": "52708a4665ddd88ebf313c5b3a6d4c0ad2c6dad8b3aebad653921a8042ebc810",
+      "ticks_KXBTC15M-26NOV222230-30.jsonl": "2d22a48306f6d7b57f0dc7ed9035d0b27dadea5a00197331c238e3b7d5f15445",
+      "ticks_KXBTC15M-26NOV222245-45.jsonl": "b6ac677a04e20ff4b3b3b199b96a2696c5e3260cbca234d0775536783d58564f",
+      "ticks_KXBTC15M-26NOV222300-00.jsonl": "57b22bdd3c6e2efff148f86ff344385e4d6dca17c03c68bf5e890719ea42bf5c",
+      "ticks_KXBTC15M-26NOV222315-15.jsonl": "0e7c32cfd1a63124f931a29a9235a114392f694ed0a0d3f7f400fd632e1ca0db",
+      "ticks_KXBTC15M-26NOV222330-30.jsonl": "e0a0b56613e656d5f4b09ede0585a8f4a053b4c7bae3e3c1bcb86fd3b1fa7f45",
+      "ticks_KXBTC15M-26NOV222345-45.jsonl": "73ac7deb7a1fbbbec7f004716f868c4ac4a21c47462dedab1482a4a759c15b27",
+      "ticks_KXBTC15M-26NOV230000-00.jsonl": "58720d4d2c21e2eb78ac12d985b6d2132fd8395f602944edea15a7ef00f8ec42",
+      "trades_KXBTC15M-26NOV222130-30.jsonl": "fc498e5b79986eea66bffed4338e4bd110fde87dd66e0dc0484d792b60e27927",
+      "trades_KXBTC15M-26NOV222145-45.jsonl": "7cbd6f08b9e986265a80839f59aa163506f3c4b3e68aeb20a7b865f465c16b35",
+      "trades_KXBTC15M-26NOV222200-00.jsonl": "9c26cc136fbe8fa02f67e6c6f4f4bccaf3dd9449a345c9ede110b2e4ac385423",
+      "trades_KXBTC15M-26NOV222230-30.jsonl": "f1fd88987e567617e3ea89cbd40b18f81032a1614933a44228398b472ae39424",
+      "trades_KXBTC15M-26NOV222245-45.jsonl": "5da013c8673f7243a39f0056e18fd59611a3af9aedb548bb6a5db88c3e88ee04",
+      "trades_KXBTC15M-26NOV222315-15.jsonl": "43dca103729b12a66ea0799033cfba94102cafd3a6ada42058c6754b0ffae278",
+      "trades_KXBTC15M-26NOV222330-30.jsonl": "d3beaaa4aaebd0145d8caa49e075fa0642660ee601aea180ed3514c49233a309"
+    },
+    "completed": 11,
+    "common": 11,
+    "trades": 7,
+    "net_hits": 0,
+    "realized_sum": -4.35,
+    "synchronized_samples": 554,
+    "median_spot_minus_index": -1.5825000000004366,
+    "comparative": {
+      "distance": {
+        "windows": 11,
+        "missing": 0,
+        "states": {
+          "closed": 10,
+          "no_trade": 1
+        },
+        "hits": 5,
+        "all_window_rate": 0.45454545454545453,
+        "upper": 0.45454545454545453,
+        "traded_rate": 0.5,
+        "realized_sum": -1.8299999999999996,
+        "conservative_net_with_unclosed": -1.8299999999999996,
+        "realized_per_scheduled": -0.16636363636363632,
+        "losses": 5,
+        "worst": -2.53,
+        "realized_drawdown": 5.43
+      },
+      "velocity": {
+        "windows": 11,
+        "missing": 0,
+        "states": {
+          "closed": 8,
+          "no_trade": 3
+        },
+        "hits": 4,
+        "all_window_rate": 0.36363636363636365,
+        "upper": 0.36363636363636365,
+        "traded_rate": 0.5,
+        "realized_sum": -0.34999999999999964,
+        "conservative_net_with_unclosed": -0.34999999999999964,
+        "realized_per_scheduled": -0.03181818181818179,
+        "losses": 4,
+        "worst": -1.45,
+        "realized_drawdown": 3.15
+      }
+    }
+  },
+  "paper": {
+    "distance_base": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 395,
+        "no_trade": 56,
+        "unfilled": 4,
+        "missed_exit": 1
+      },
+      "hits": 158,
+      "all_window_rate": 0.32916666666666666,
+      "upper": 0.38125,
+      "traded_rate": 0.398989898989899,
+      "realized_sum": -133.32,
+      "conservative_net_with_unclosed": -138.42,
+      "realized_per_scheduled": -0.27775,
+      "losses": 225,
+      "worst": -2.65,
+      "realized_drawdown": 133.32000000000005
+    },
+    "distance_stress": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 390,
+        "no_trade": 56,
+        "missed_exit": 6,
+        "unfilled": 4
+      },
+      "hits": 115,
+      "all_window_rate": 0.23958333333333334,
+      "upper": 0.3020833333333333,
+      "traded_rate": 0.2904040404040404,
+      "realized_sum": -170.82999999999998,
+      "conservative_net_with_unclosed": -201.42999999999998,
+      "realized_per_scheduled": -0.3558958333333333,
+      "losses": 233,
+      "worst": -2.75,
+      "realized_drawdown": 170.82999999999996
+    },
+    "distance_one_contract": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 391,
+        "no_trade": 56,
+        "missed_exit": 5,
+        "unfilled": 4
+      },
+      "hits": 0,
+      "all_window_rate": 0.0,
+      "upper": 0.06041666666666667,
+      "traded_rate": 0.0,
+      "realized_sum": -25.838,
+      "conservative_net_with_unclosed": -30.938000000000002,
+      "realized_per_scheduled": -0.05382916666666667,
+      "losses": 259,
+      "worst": -0.54,
+      "realized_drawdown": 26.193999999999967
+    },
+    "velocity_base": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 335,
+        "no_trade": 118,
+        "missed_exit": 2,
+        "unfilled": 1
+      },
+      "hits": 141,
+      "all_window_rate": 0.29375,
+      "upper": 0.34791666666666665,
+      "traded_rate": 0.41839762611275966,
+      "realized_sum": -79.45,
+      "conservative_net_with_unclosed": -89.65,
+      "realized_per_scheduled": -0.16552083333333334,
+      "losses": 184,
+      "worst": -2.8,
+      "realized_drawdown": 100.30500000000005
+    },
+    "velocity_stress": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 332,
+        "no_trade": 118,
+        "missed_exit": 4,
+        "unfilled": 2
+      },
+      "hits": 104,
+      "all_window_rate": 0.21666666666666667,
+      "upper": 0.275,
+      "traded_rate": 0.30952380952380953,
+      "realized_sum": -125.64500000000001,
+      "conservative_net_with_unclosed": -146.04500000000002,
+      "realized_per_scheduled": -0.26176041666666666,
+      "losses": 193,
+      "worst": -3.44,
+      "realized_drawdown": 139.79500000000013
+    },
+    "velocity_one_contract": {
+      "windows": 480,
+      "missing": 24,
+      "states": {
+        "closed": 334,
+        "no_trade": 118,
+        "missed_exit": 3,
+        "unfilled": 1
+      },
+      "hits": 0,
+      "all_window_rate": 0.0,
+      "upper": 0.05625,
+      "traded_rate": 0.0,
+      "realized_sum": -6.283000000000001,
+      "conservative_net_with_unclosed": -9.343000000000002,
+      "realized_per_scheduled": -0.013089583333333337,
+      "losses": 204,
+      "worst": -0.588,
+      "realized_drawdown": 11.464999999999996
+    }
+  }
+}
