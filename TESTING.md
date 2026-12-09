@@ -157,3 +157,25 @@ Report missing windows and open exposures even when profit targets are missed.
 Reconcile both existing paper clocks, run pytest and repeat the NorthStar review
 on the final diff. Roll back by reverting the research PR. The normal collector
 and hourly paper LaunchAgents have independent lifecycles.
+
+### Reproduce the December 9 closeout
+
+The original mounted and staged cohort files were copied to Captain-local storage at close. From this worktree, run:
+
+```bash
+packet_root="$HOME/.local/share/northstar-forward-39"
+input_root="$packet_root/freeze-dec09"
+for snapshot in staged-labels public-finalized-labels; do
+  python3 scripts/research/kxbtc15m_forward.py \
+    --ticks "$input_root/mounted" --ticks "$input_root/staged" \
+    --labels "$input_root/$snapshot.json" \
+    --history "$HOME/.local/share/northstar-study-37" \
+    --out "$packet_root/reproduction-$snapshot"
+done
+cmp "$packet_root/final/results.json" "$packet_root/reproduction-staged-labels/results.json"
+cmp "$packet_root/final-labeled/results.json" "$packet_root/reproduction-public-finalized-labels/results.json"
+```
+
+Each output must be a fresh path. Raw labels and the tick-by-tick manifests stay with the Captain-local packets. The report includes aggregate hashes for verification. The public finalized snapshot was obtained after close with the existing read-only harvester using eight pages. Reproduction uses the frozen export.
+
+The mounted source contained one zero-byte tick, kxbtc15m_tick_20261202T195349Z.json. Its empty-file SHA-256 was e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855. The original is preserved, and its frozen copy is under freeze-dec09/unreadable. It contributed no observations. The mounted/ and staged/ directories in the reproduction command contain the readable inputs.

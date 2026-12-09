@@ -14,4 +14,4 @@
 
 Proposed ceiling of six active engineering hours, eight iterations, two failed validation cycles and zero incremental paid data/API purchases. Seven days of passive observation are separate from active engineering time. Track the ledger under .agent/budgets/ and file a Budget Stop Report when a limit is reached. Use NorthStar's Python evaluation, reproducibility, testing, evidence capture and issue/PR capabilities. All operational jobs and both existing paper clocks continue independently. Readiness requires separate Captain review.
 
-Captain decision requested: approve or revise this protocol before development.
+Closeout on December 9: the approved cohort is complete. Both rules missed the early-exit objective. See .agent/evidence/kxbtc15m-forward/CAPTAIN_PACKET.md.

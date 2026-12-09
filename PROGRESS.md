@@ -1,10 +1,12 @@
 # Progress
 
-## Prospective paper cohort · approved December 2
+## December 9 · forward paper cohort closed
 
-Issue #39 fixes 672 consecutive 15-minute market openings from 2026-12-02 10:00 UTC through 2026-12-09 10:00 UTC (exclusive). Both five-contract rules are frozen at PR #38. Scoring is scheduled for December 9 at 10:30 UTC. The forward verdict is pending observation.
+Both frozen rules missed the $1-per-market objective. Of 672 scheduled windows, 604 had usable verified quotes. Distance reached $1 net in 179 windows and lost $138.17 on closed positions. Distance plus velocity reached it in 159 and lost $52.23 on closed positions. Sixty-eight windows lacked usable observations. Final scoring preserved the original window and both paper clocks (day 23). Live execution remains denied.
 
-## Current status (2026-12-02)
+[Captain packet](.agent/evidence/kxbtc15m-forward/CAPTAIN_PACKET.md)
+
+## Historical status (2026-12-02)
 
 - Sprint #37 completed the frozen paper evaluation. Over 480 scheduled holdout windows the distance and velocity rules reached $1 net in 158 and 141 windows. Both lost money on modeled early exits.
 - Phase A results depend on return definition. The per-tick diagnostic failed; the grouped after-cost settlement replay passed over 828 contracts and eleven labeled days. Forward confirmation is outstanding. Live execution remains denied.

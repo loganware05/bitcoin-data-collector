@@ -1,0 +1,332 @@
+{
+  "scheduled": 672,
+  "observed": 604,
+  "approved_for_execution": false,
+  "config_sha256": "e648e9590ee597775068d842864d5e0931cbc268b66348df425cc20a6f1fc5f4",
+  "tick_manifest_sha256": "0a93a5cf0d9a7cffcf137bed6deba5dfa3eac75d5288dfb0c98578968f1d2251",
+  "source_counts": {
+    "cf_benchmarks": 28046,
+    "exchange_spot_proxy": 1
+  },
+  "depth": "No executable size used; fills hypothetical",
+  "exchange_quote_age": "Unavailable; stale intervals measured from receipt time",
+  "gaps_over_30s": 338,
+  "strategies": {
+    "distance_base": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 456,
+        "no_trade": 122,
+        "missed_exit": 14,
+        "unfilled": 12
+      },
+      "hits": 179,
+      "all_window_rate": 0.2663690476190476,
+      "upper": 0.38839285714285715,
+      "traded_rate": 0.38085106382978723,
+      "realized_sum": -138.17,
+      "conservative_net_with_unclosed": -209.57,
+      "realized_per_scheduled": -0.20561011904761903,
+      "losses": 262,
+      "worst": -3.24,
+      "realized_drawdown": 150.39000000000001,
+      "known_misses": 411
+    },
+    "distance_stress": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 454,
+        "no_trade": 122,
+        "unfilled": 17,
+        "missed_exit": 11
+      },
+      "hits": 137,
+      "all_window_rate": 0.20386904761904762,
+      "upper": 0.32142857142857145,
+      "traded_rate": 0.2946236559139785,
+      "realized_sum": -192.66500000000002,
+      "conservative_net_with_unclosed": -248.76500000000001,
+      "realized_per_scheduled": -0.2867038690476191,
+      "losses": 269,
+      "worst": -3.135,
+      "realized_drawdown": 197.23000000000005,
+      "known_misses": 456
+    },
+    "distance_one_contract": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 461,
+        "no_trade": 122,
+        "unfilled": 12,
+        "missed_exit": 9
+      },
+      "hits": 0,
+      "all_window_rate": 0.0,
+      "upper": 0.11458333333333333,
+      "traded_rate": 0.0,
+      "realized_sum": -21.032,
+      "conservative_net_with_unclosed": -30.212,
+      "realized_per_scheduled": -0.031297619047619046,
+      "losses": 296,
+      "worst": -0.648,
+      "realized_drawdown": 24.423000000000005,
+      "known_misses": 595
+    },
+    "velocity_base": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 350,
+        "no_trade": 242,
+        "missed_exit": 7,
+        "unfilled": 5
+      },
+      "hits": 159,
+      "all_window_rate": 0.23660714285714285,
+      "upper": 0.3482142857142857,
+      "traded_rate": 0.44537815126050423,
+      "realized_sum": -52.22500000000001,
+      "conservative_net_with_unclosed": -87.92500000000001,
+      "realized_per_scheduled": -0.07771577380952382,
+      "losses": 180,
+      "worst": -2.795,
+      "realized_drawdown": 61.88000000000002,
+      "known_misses": 438
+    },
+    "velocity_stress": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 345,
+        "no_trade": 242,
+        "missed_exit": 11,
+        "unfilled": 6
+      },
+      "hits": 111,
+      "all_window_rate": 0.16517857142857142,
+      "upper": 0.28273809523809523,
+      "traded_rate": 0.31179775280898875,
+      "realized_sum": -118.805,
+      "conservative_net_with_unclosed": -174.905,
+      "realized_per_scheduled": -0.17679315476190477,
+      "losses": 195,
+      "worst": -3.865,
+      "realized_drawdown": 128.04999999999998,
+      "known_misses": 482
+    },
+    "velocity_one_contract": {
+      "windows": 672,
+      "missing": 68,
+      "states": {
+        "closed": 346,
+        "no_trade": 242,
+        "missed_exit": 11,
+        "unfilled": 5
+      },
+      "hits": 0,
+      "all_window_rate": 0.0,
+      "upper": 0.11755952380952381,
+      "traded_rate": 0.0,
+      "realized_sum": -8.656,
+      "conservative_net_with_unclosed": -19.876,
+      "realized_per_scheduled": -0.012880952380952382,
+      "losses": 211,
+      "worst": -0.559,
+      "realized_drawdown": 12.881999999999985,
+      "known_misses": 593
+    }
+  },
+  "next_tick": {
+    "train": 34193,
+    "holdout": 24603,
+    "baseline_rmse": 0.07466668795716105,
+    "velocity_rmse": 0.07255179573785754
+  },
+  "last_minute": {
+    "train": 1851,
+    "holdout": 1333,
+    "baseline_rmse": 0.0947801826175868,
+    "velocity_rmse": 0.09663166835863754
+  },
+  "rollover": {
+    "pairs": 1168,
+    "observed_markets": 1353,
+    "next_opening_tick_change": {
+      "train": 651,
+      "holdout": 502,
+      "baseline_rmse": 0.04145204517458712,
+      "velocity_rmse": 0.041302560706684005
+    }
+  },
+  "near_even": [
+    {
+      "group": "('minus20', 'final minute')",
+      "markets": 30,
+      "fraction": 0.03333333333333333,
+      "yes_bid": 0.24881666666666666,
+      "yes_ask": 0.2549666666666667,
+      "day_ci": [
+        0.0,
+        0.08571428571428572
+      ]
+    },
+    {
+      "group": "('minus20', '1\u20135 min')",
+      "markets": 90,
+      "fraction": 0.18407407407407408,
+      "yes_bid": 0.3716703703703704,
+      "yes_ask": 0.3816703703703703,
+      "day_ci": [
+        0.13093440594059405,
+        0.23963315588315584
+      ]
+    },
+    {
+      "group": "('minus20', 'over 5 min')",
+      "markets": 290,
+      "fraction": 0.40664066776135743,
+      "yes_bid": 0.44288615216201416,
+      "yes_ask": 0.4528792556102901,
+      "day_ci": [
+        0.3620662841347365,
+        0.44605951049323533
+      ]
+    },
+    {
+      "group": "('plus20', 'final minute')",
+      "markets": 37,
+      "fraction": 0.10810810810810811,
+      "yes_bid": 0.7322612612612612,
+      "yes_ask": 0.7383468468468469,
+      "day_ci": [
+        0.028154761904761905,
+        0.23076923076923078
+      ]
+    },
+    {
+      "group": "('plus20', '1\u20135 min')",
+      "markets": 104,
+      "fraction": 0.1560897435897436,
+      "yes_bid": 0.5860613782051283,
+      "yes_ask": 0.5957371794871794,
+      "day_ci": [
+        0.13032287249081145,
+        0.20281690140845068
+      ]
+    },
+    {
+      "group": "('plus20', 'over 5 min')",
+      "markets": 288,
+      "fraction": 0.4681806908369409,
+      "yes_bid": 0.5334524824134199,
+      "yes_ask": 0.5435624361171237,
+      "day_ci": [
+        0.42939487753752065,
+        0.5107872697049504
+      ]
+    },
+    {
+      "group": "('wider', 'final minute')",
+      "markets": 558,
+      "fraction": 0.007168458781362006,
+      "yes_bid": 0.4666284348864994,
+      "yes_ask": 0.4684713261648745,
+      "day_ci": [
+        0.0017064846416382253,
+        0.014717520913445317
+      ]
+    },
+    {
+      "group": "('wider', '1\u20135 min')",
+      "markets": 591,
+      "fraction": 0.01967739442358732,
+      "yes_bid": 0.45744471274636245,
+      "yes_ask": 0.4621645339760822,
+      "day_ci": [
+        0.013924876799074875,
+        0.024939642364419697
+      ]
+    },
+    {
+      "group": "('wider', 'over 5 min')",
+      "markets": 599,
+      "fraction": 0.10797299088229616,
+      "yes_bid": 0.4735324856645731,
+      "yes_ask": 0.4825225318117789,
+      "day_ci": [
+        0.09228887254407782,
+        0.11926187705585632
+      ]
+    },
+    {
+      "group": "('within20', 'final minute')",
+      "markets": 90,
+      "fraction": 0.032407407407407406,
+      "yes_bid": 0.5443416666666666,
+      "yes_ask": 0.5506222222222222,
+      "day_ci": [
+        0.013653673835125448,
+        0.0627359994897308
+      ]
+    },
+    {
+      "group": "('within20', '1\u20135 min')",
+      "markets": 183,
+      "fraction": 0.20074145647916142,
+      "yes_bid": 0.5066077450479091,
+      "yes_ask": 0.5163815632454977,
+      "day_ci": [
+        0.17481757904458153,
+        0.22797650085529017
+      ]
+    },
+    {
+      "group": "('within20', 'over 5 min')",
+      "markets": 468,
+      "fraction": 0.525066685593444,
+      "yes_bid": 0.48421270352308243,
+      "yes_ask": 0.49421367477405365,
+      "day_ci": [
+        0.49518878701199687,
+        0.5520668053460731
+      ]
+    }
+  ],
+  "label_coverage": {
+    "labeled_contracts": 604,
+    "observed_contracts": 604,
+    "missing_contracts": 0,
+    "complete": true
+  },
+  "label_source_present": true,
+  "labels_sha256": "7fa4d64f73f4a00d61f1c5705ee2ee0bed8e8eb66bcd6c9f719c51daad2ca792",
+  "observed_utc_dates": 8,
+  "phase_a_14_day_floor_met": false,
+  "settlement": {
+    "label_file_sha256": "7fa4d64f73f4a00d61f1c5705ee2ee0bed8e8eb66bcd6c9f719c51daad2ca792",
+    "joined_contracts": 604,
+    "all": {
+      "n": 581,
+      "labeled_rows": 28047,
+      "labeled_contracts": 604,
+      "complete_entry_quotes": 581,
+      "passed": true,
+      "calibration_brier": 0.15211868250309318,
+      "labeled_days": 8,
+      "mean_return": 0.27334281286696244
+    },
+    "verified": {
+      "n": 581,
+      "labeled_rows": 28046,
+      "labeled_contracts": 604,
+      "complete_entry_quotes": 581,
+      "passed": true,
+      "calibration_brier": 0.15189494193829847,
+      "labeled_days": 8,
+      "mean_return": 0.27334281286696244
+    }
+  }
+}
