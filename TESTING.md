@@ -127,3 +127,55 @@ archived 20261123T020331Z run). Recreate the tick bundle with
 `python3 scripts/research/freeze_kxbtc15m.py /Volumes/Verdant_AI/btc_kalshi/live_outputs/kxbtc15m /tmp/ticks.gz`.
 Compare the source manifest digest and result JSON with the sprint evidence.
 The mutable daily label export must match the recorded hash for exact reproduction.
+
+## Prospective paper cohort #39
+
+The protocol and source hashes are in .agent/evidence/kxbtc15m-forward/cohort.json.
+After the locked close, run from this worktree using a fresh Captain-local output directory:
+
+```bash
+python3 scripts/research/kxbtc15m_forward.py \
+  --ticks /Volumes/Verdant_AI/btc_kalshi/live_outputs/kxbtc15m \
+  --ticks ~/.local/share/verdant-btc-kalshi/live_outputs/kxbtc15m \
+  --labels /Volumes/Verdant_AI/btc_kalshi/live_outputs/kxbtc15m/labels/settled_labels.json \
+  --history ~/.local/share/northstar-study-37 \
+  --out ~/.local/share/northstar-forward-39/final
+```
+
+Confirm the mounted and staged input roots. If Verdant is unavailable, restore access
+before declaring windows missing. If the staged label export is fresher, select it
+explicitly. Keep the exact label snapshot and per-file hash manifest with the raw
+tick archive for repeat runs. The scorer refuses to replace a prior packet. Re-run
+into a second directory and compare results.json; supply the frozen labels.json
+from the first packet. Report missing label coverage separately and retry settlement
+diagnostics on an explicitly dated later snapshot when late labels arrive. The
+quote window and primary early-exit results stay locked.
+
+Scheduled scoring is December 9 at 10:30 UTC. Capture the primary verdict, both
+stress scenarios, source coverage and settlement diagnostics in a Captain packet.
+Report missing windows and open exposures even when profit targets are missed.
+Reconcile both existing paper clocks, run pytest and repeat the NorthStar review
+on the final diff. Roll back by reverting the research PR. The normal collector
+and hourly paper LaunchAgents have independent lifecycles.
+
+### Reproduce the December 9 closeout
+
+The original mounted and staged cohort files were copied to Captain-local storage at close. From this worktree, run:
+
+```bash
+packet_root="$HOME/.local/share/northstar-forward-39"
+input_root="$packet_root/freeze-dec09"
+for snapshot in staged-labels public-finalized-labels; do
+  python3 scripts/research/kxbtc15m_forward.py \
+    --ticks "$input_root/mounted" --ticks "$input_root/staged" \
+    --labels "$input_root/$snapshot.json" \
+    --history "$HOME/.local/share/northstar-study-37" \
+    --out "$packet_root/reproduction-$snapshot"
+done
+cmp "$packet_root/final/results.json" "$packet_root/reproduction-staged-labels/results.json"
+cmp "$packet_root/final-labeled/results.json" "$packet_root/reproduction-public-finalized-labels/results.json"
+```
+
+Each output must be a fresh path. Raw labels and the tick-by-tick manifests stay with the Captain-local packets. The report includes aggregate hashes for verification. The public finalized snapshot was obtained after close with the existing read-only harvester using eight pages. Reproduction uses the frozen export.
+
+The mounted source contained one zero-byte tick, kxbtc15m_tick_20261202T195349Z.json. Its empty-file SHA-256 was e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855. The original is preserved, and its frozen copy is under freeze-dec09/unreadable. It contributed no observations. The mounted/ and staged/ directories in the reproduction command contain the readable inputs.
