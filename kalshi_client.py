@@ -412,6 +412,7 @@ class KalshiClient:
         Returns (value, source, detail). Soft-fails to (None, unavailable, ...) when
         credentials/entitlement are missing — never raises for ops continuity.
         """
+        self.cf_brti_source_time = None
         if not self.authenticated or self._private_key is None:
             return None, "unavailable", "cf_brti_auth_missing"
         try:
@@ -431,6 +432,8 @@ class KalshiClient:
         if candidate is None:
             candidate = data
         value, detail = parse_cf_brti_payload(candidate)
+        if detail.startswith("payload[-1]:") and isinstance(candidate["payload"][-1], dict):
+            self.cf_brti_source_time = candidate["payload"][-1].get("time")
         if value is None:
             return None, "unavailable", f"cf_brti_parse:{detail}"
         return value, "cf_benchmarks", f"passthrough:BRTI:{detail}"

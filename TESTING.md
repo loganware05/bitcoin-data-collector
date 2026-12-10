@@ -179,3 +179,32 @@ cmp "$packet_root/final-labeled/results.json" "$packet_root/reproduction-public-
 Each output must be a fresh path. Raw labels and the tick-by-tick manifests stay with the Captain-local packets. The report includes aggregate hashes for verification. The public finalized snapshot was obtained after close with the existing read-only harvester using eight pages. Reproduction uses the frozen export.
 
 The mounted source contained one zero-byte tick, kxbtc15m_tick_20261202T195349Z.json. Its empty-file SHA-256 was e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855. The original is preserved, and its frozen copy is under freeze-dec09/unreadable. It contributed no observations. The mounted/ and staged/ directories in the reproduction command contain the readable inputs.
+
+## Paper depth shakeout (P1, #41)
+
+Enable KXBTC15M_CAPTURE_DEPTH=1 on the existing one-shot monitor to write
+depth_v1 companions alongside its decisions. Inspect both mounted and staging
+roots. The trial spans [2026-12-10 06:15, 2026-12-12 06:15) UTC.
+
+```bash
+python3 kxbtc15m_depth_health.py --start 2026-12-10T06:15:00+00:00 \
+ /Volumes/Verdant_AI/btc_kalshi/live_outputs/kxbtc15m \
+ ~/.local/share/verdant-btc-kalshi/live_outputs/kxbtc15m
+```
+
+Read the missing completed window list after wake, plus the latest book and
+index receipts, p50/p95 gaps and skew. A pair requires a nonempty book response,
+verified index, up to five seconds of receipt skew and, when supplied, source
+time within 30 seconds of book receipt (one second of tolerated clock lead).
+Unknown source age is explicitly retained. Malformed or conflicting companion
+files are logically quarantined in the report and excluded without altering raw
+evidence. The host must be awake, powered, and connected. An always-on migration
+requires separate authorization. At close, verify both storage roots and report
+missing windows even if the host slept. Five-contract VWAP reflects displayed
+size only. Files store no order credentials. Older decisions remain readable.
+
+On the trial host restore the saved original plist from
+~/.local/share/northstar-depth-41/original.plist to the monitor LaunchAgents
+path after bootout, then bootstrap that plist and verify fresh baseline ticks.
+This removes the capture opt-in; retain the raw evidence. Revert the P1 PR for
+code rollback. Other jobs and paper strategy configuration are independent.

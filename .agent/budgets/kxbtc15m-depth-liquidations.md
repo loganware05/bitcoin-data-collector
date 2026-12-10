@@ -1,0 +1,4 @@
+P1 approved Dec 10 06:04 UTC. Ceiling 8 active hours / 8 iterations / 2 failed validation cycles / zero paid spend. Cycle 1: confirmed live orderbook_fp dollar/contract pairs; baseline a9ce830.
+Cycle 2: implemented atomic decision publication, opt-in depth companions and read-only coverage audit. Three new regression tests; full suite 123 passed. No failed cycles.
+Cycle 3: successful public book and signed CF index smoke; original LaunchAgent saved, trial monitor bootstrapped and paired on-disk records verified. Schedule confirmed for Dec 12 06:30 UTC. About four active minutes, three iterations, no paid purchases.
+Cycle 4: triaged review findings, narrowed companion exception handling and reran 123 tests. An ad hoc assertion about series defaults failed and was corrected against actual imports. Count one failed validation cycle conservatively. No paid spend; four total iterations.
