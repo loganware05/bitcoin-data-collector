@@ -7,14 +7,15 @@ Never places Kalshi orders.
 from __future__ import annotations
 
 import argparse
-import json
 import logging
+import os
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from kalshi_client import KalshiClient, NormalizedMarket
+from kxbtc15m_depth import atomic_json, capture
 from kxbtc15m_decision_engine import Kxbtc15mDecisionConfig, build_decision_report
 from kxbtc15m_event_parser import is_kxbtc15m_market
 from kxbtc15m_index_provider import (
@@ -85,7 +86,10 @@ def monitor_once(
     """Fetch KXBTC15M markets once and write decision ticks."""
     cfg = cfg or Kxbtc15mDecisionConfig()
     output_dir.mkdir(parents=True, exist_ok=True)
+    market_start = time.monotonic()
     result = client.fetch_kxbtc15m_markets()
+    market_received = datetime.now(UTC)
+    market_ms = round((time.monotonic() - market_start) * 1000, 2)
     reports: list[dict[str, Any]] = []
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
@@ -94,7 +98,10 @@ def monitor_once(
         markets = list(result.markets)
 
     # One CF BRTI fetch per tick (soft-fail when unauthenticated / entitlement missing).
+    index_start = time.monotonic()
     cf_value, cf_source, cf_detail = client.fetch_cf_brti()
+    index_received = datetime.now(UTC)
+    index_ms = round((time.monotonic() - index_start) * 1000, 2)
     cf_brti_value = cf_value if cf_source == "cf_benchmarks" else None
     if cf_source != "cf_benchmarks" and cf_detail not in {"cf_brti_auth_missing"}:
         # Surface non-auth soft-failures on the tick envelope via warnings.
@@ -144,7 +151,22 @@ def monitor_once(
         "note": "Paper monitor tick only; live money denied; does not advance paper_buy_no_v1 clock.",
     }
     path = output_dir / f"kxbtc15m_tick_{ts}.json"
-    path.write_text(json.dumps(out, indent=2) + "\n")
+    atomic_json(path, out)
+    if os.environ.get("KXBTC15M_CAPTURE_DEPTH") == "1":
+        try:
+            samples = []
+            for report in reports:
+                if report["settlement_index_source"] == "cf_benchmarks":
+                    receipt, duration = index_received, index_ms
+                elif report["settlement_index_source"] == "kalshi_api":
+                    receipt, duration = market_received, market_ms
+                else:
+                    receipt, duration = None, None
+                samples.append(capture(client, report, receipt, duration))
+            atomic_json(output_dir / "depth_v1" / path.name,
+                        {"version": 1, "decision_file": path.name, "samples": samples})
+        except (OSError, ValueError, TypeError, KeyError):
+            logger.exception("Companion depth capture failed after decision publication")
     logger.info("Wrote %s (%d decisions)", path, len(reports))
     return reports
 

@@ -37,3 +37,11 @@ Evidence: `.agent/evidence/kxbtc15m-phase-a-attempt-20261116/`
 - [ ] Sellbird train + ≤50 outbound from `docs/promotion/`
 - [ ] Compass `experiment.json` when available
 - [ ] Future plan before any live order client
+
+## December 10 · depth capture trial
+
+P1 of issue #41 registers 192 quarter-hours to measure verified index/book coverage and usable bilateral depth. The 48-hour verdict is due December 12. See TESTING.md for scoring and rollback.
+
+## December 12 · P1 capture verdict
+
+P1 missed the coverage and bilateral-depth gates. It covered 175 of 192 windows and found bilateral depth in 7,544 of 8,066 paired samples. Eight missing windows contained expired-contract observations; nine overlapped host sleep. The original monitor is restored and producing verified ticks. P2 remains pending. [Captain packet](.agent/evidence/kxbtc15m-depth/CAPTAIN_PACKET.md)
