@@ -436,12 +436,12 @@ export function buildWindowExportArtifact(params: {
   // Include warm-up + active window candles up to active clock (no look-ahead)
   const warmupStartSec = openMs !== null ? Math.floor((openMs - 30 * 60 * 1000) / 1000) : 0;
   const windowCandles = allCandles.filter(
-    (c) => c.time_sec >= warmupStartSec && c.time_sec <= clockSec
+    (c) => c.time_sec >= warmupStartSec && c.time_sec + 60 <= clockSec
   );
 
   const windowTrades = allTrades.filter(
     (t) =>
-      t.time_sec <= clockSec &&
+      Date.parse(t.timestamp) <= clockMs &&
       (t.contract_ticker === ticker ||
         (t.venue_kind === 'btc_exchange' && openMs !== null && t.time_sec * 1000 >= openMs))
   );

@@ -256,6 +256,7 @@ export interface TerminalSettings {
 
 export interface BridgeStatusResponse {
   localCollector?: boolean;
+  marketFeeds?: boolean;
   statusUnavailable?: boolean;
   configured: boolean;
   enabled: boolean;
@@ -263,4 +264,24 @@ export interface BridgeStatusResponse {
   reason: string;
   allowedEndpoints: string[];
   configuredOriginHost: string | null;
+}
+
+export interface BidLevel {
+  price: number;
+  size: number;
+}
+
+export interface ContractBook {
+  yes: BidLevel[];
+  no: BidLevel[];
+  receivedAt: number;
+}
+
+export interface MarketSnapshot {
+  ticker: string;
+  candles: Candle[] | null;
+  contracts: TradeRecord[] | null;
+  spot: TradeRecord[] | null;
+  book: ContractBook | null;
+  receivedAt: number;
 }

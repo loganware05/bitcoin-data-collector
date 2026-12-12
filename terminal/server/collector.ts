@@ -1,3 +1,4 @@
+import { createMarketReader } from './market.ts';
 import express from 'express';
 import { constants } from 'node:fs';
 import { open, readdir, stat } from 'node:fs/promises';
@@ -5,7 +6,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { getWindowBoundsMs } from '../src/domain/clock.ts';
 import { monitorReports } from '../src/domain/evidence.ts';
-import type { RawDecisionReport } from '../src/domain/types.ts';
+import type { MarketSnapshot, RawDecisionReport } from '../src/domain/types.ts';
 import { createRateLimiter } from './readOnlyProxy.ts';
 
 export function tickDirectories(env: NodeJS.ProcessEnv): string[] {
@@ -96,19 +97,22 @@ export function activeReports(rows: RawDecisionReport[], now: number): RawDecisi
   return [...unique.values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)).slice(-200);
 }
 
-export function collectorRouter(roots: string[], clock = Date.now) {
+export function collectorRouter(roots: string[], clock = Date.now, market = createMarketReader(clock)) {
   const router = express.Router();
   const directories = roots.map(root => new TickDirectory(root));
   const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   let pending: Promise<RawDecisionReport[][]> | undefined;
+  let observed: MarketSnapshot | null = null;
   const paths = ['/decision/latest', '/history', '/health'];
+  const offline = process.env.BTC15_OFFLINE === '1';
+  if (!offline) paths.push('/market');
   router.use(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.method !== 'GET') return res.sendStatus(405);
     if (!limiter.allow('local')) return res.sendStatus(429);
     if (req.url !== req.path) return res.sendStatus(400);
     if (req.path === '/status') return res.json({
-      localCollector: true, configured: true, enabled: true, sharedPreviewBlocked: false,
+      localCollector: true, marketFeeds: !offline, configured: true, enabled: true, sharedPreviewBlocked: false,
       reason: 'Reading local KXBTC15M paper reports. No credentials required.',
       allowedEndpoints: paths, configuredOriginHost: null,
     });
@@ -118,12 +122,22 @@ export function collectorRouter(roots: string[], clock = Date.now) {
         .finally(() => { pending = undefined; });
       const rows = activeReports((await pending).flat(), clock());
       const latest = rows.at(-1);
+      if (!latest || observed?.ticker !== latest.contract_ticker ||
+          clock() - observed.receivedAt > 20_000) observed = null;
       if (req.path === '/health') return res.json({
         status: latest ? 'available' : 'waiting',
         decision_timestamp_utc: latest?.timestamp ?? null,
-        candles_timestamp_utc: null, trades_timestamp_utc: null,
+        candles_timestamp_utc: observed?.candles?.at(-1)?.time_utc ?? null,
+        trades_timestamp_utc: observed?.contracts?.[0]?.timestamp ?? null,
+        spot_timestamp_utc: observed?.spot?.[0]?.timestamp ?? null,
+        book_received_utc: observed?.book ? new Date(observed.book.receivedAt).toISOString() : null,
       });
       if (!latest) return res.status(503).json({ error: 'Waiting for a valid paper report in the current window.' });
+      if (req.path === '/market') {
+        observed = await market(latest);
+        if (!observed) return res.sendStatus(503);
+        return res.json(observed);
+      }
       const payload = JSON.stringify(req.path === '/history' ? { decisions: rows } : latest);
       if (Buffer.byteLength(payload) > 2 * 1024 * 1024) return res.sendStatus(413);
       return res.type('json').send(payload);

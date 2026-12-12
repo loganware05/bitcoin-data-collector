@@ -35,7 +35,7 @@ def write_tick(directory, age, price):
     return file
 
 
-def exercise(base, temp, ticks, evidence):
+def exercise(base, temp, ticks, evidence, public):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
         page = browser.new_page(viewport={'width': 1440, 'height': 960})
@@ -46,7 +46,23 @@ def exercise(base, temp, ticks, evidence):
         expect(page.get_by_text('Local monitor', exact=True)).to_be_visible()
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,620.00')
         expect(page.get_by_test_id('demo-badge')).to_have_count(0)
-        expect(page.get_by_test_id('spot-price')).to_have_text('Unavailable')
+        if public:
+            expect(page.get_by_test_id('spot-price')).to_have_text('$65,623.25')
+            expect(page.get_by_role('table', name='YES bid depth')).to_contain_text('48¢')
+            expect(page.get_by_role('table', name='NO bid depth')).to_contain_text('46¢')
+            tape = page.get_by_role('region', name='Public trade tape')
+            expect(tape).to_contain_text('13')
+            tape.get_by_role('button', name='Coinbase BTC-USD').click()
+            expect(tape).to_contain_text('0.00003214')
+            expect(tape).to_contain_text('BUY')
+            tape.get_by_role('button', name='Kalshi').click()
+            page.get_by_role('button', name='Settlement samples').click()
+            expect(page.get_by_text('Settlement reference · sampled')).to_be_visible()
+            page.get_by_role('button', name='Coinbase BTC-USD · 1m').click()
+            expect(page.get_by_role('region', name='1-minute BTC candlestick chart')).to_be_visible()
+        else:
+            expect(page.get_by_test_id('spot-price')).to_have_text('Unavailable')
+            expect(page.get_by_text('Offline · Public feeds disabled')).to_be_visible()
         expect(page.get_by_test_id('displayed-recommendation')).to_have_text('NO TRADE')
         expect(page.get_by_text('Decision stale', exact=True).first).to_be_visible()
         # A new report must appear without reloading the page.
@@ -71,11 +87,16 @@ def exercise(base, temp, ticks, evidence):
         download.value.save_as(artifact)
         data = json.loads(artifact.read_text())
         assert data['window_decisions'][-1]['settlement_index'] == 65625.15
-        assert not data['window_trades'] and not data['window_candles']
+        if public:
+            assert len(data['window_trades']) == 19
+            assert data['window_candles'][-1]['time_sec'] == NOW // 1000 - 60
+        else:
+            assert not data['window_trades'] and not data['window_candles']
         page.get_by_role('button', name='Replay', exact=True).click()
         upload = page.get_by_test_id('local-import-input')
         upload.set_input_files(str(artifact))
         expect(page.get_by_test_id('imported-badge')).to_be_visible()
+        expect(page.get_by_role('region', name='Kalshi order book')).to_have_count(0)
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
         upload.set_input_files([str(latest), str(sorted(ticks.iterdir())[0])])
         expect(page.get_by_text('Loaded local import', exact=False)).to_contain_text('2 decision rows')
@@ -85,6 +106,11 @@ def exercise(base, temp, ticks, evidence):
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$94,352.18')
         page.get_by_role('button', name='Connected', exact=True).click()
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
+        if public:
+            page.route('**/api/bridge/market', lambda route: route.fulfill(status=503))
+            expect(page.get_by_text('Public feeds unavailable')).to_be_visible(timeout=12000)
+            expect(page.get_by_text('Settlement reference · sampled')).to_be_visible()
+            expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
         assert not errors, errors
         browser.close()
 
@@ -106,8 +132,11 @@ def main():
             sock.bind(('127.0.0.1', 0))
             port = sock.getsockname()[1]
         base = f'http://127.0.0.1:{port}'
-        env = dict(os.environ, KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port))
+        public = '--feeds' in sys.argv
+        env = dict(os.environ, KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port),
+                   BTC15_OFFLINE='0' if public else '1')
         server = subprocess.Popen(['node', '--import', 'tsx', '--import', clock.as_uri(),
+                                   '--import', './tests/market_fixture.mjs',
                                    'server.ts', '--collector'], cwd=TERMINAL, env=env)
         try:
             deadline = monotonic() + 15
@@ -121,7 +150,7 @@ def main():
                         raise
                     sleep(0.1)
             before = {f: f.read_bytes() for f in ticks.iterdir()}
-            exercise(base, temp, ticks, evidence)
+            exercise(base, temp, ticks, evidence, public)
             assert all(file.read_bytes() == data for file, data in before.items())
             print('PASS: monitor fixture, update, mobile, keyboard, export, replay, mode isolation')
         finally:

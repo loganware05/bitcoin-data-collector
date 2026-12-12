@@ -21,7 +21,7 @@ export function deduplicateTrades(trades: TradeRecord[]): TradeRecord[] {
     unique.push(t);
   }
 
-  return unique.sort((a, b) => b.time_sec - a.time_sec || b.trade_id.localeCompare(a.trade_id));
+  return unique.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp) || b.trade_id.localeCompare(a.trade_id));
 }
 
 /**

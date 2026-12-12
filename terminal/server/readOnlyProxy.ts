@@ -260,7 +260,7 @@ export function redactUpstreamError(statusCode?: number): string {
   return 'Unable to retrieve read-only data from configured bridge.';
 }
 
-async function readBoundedText(response: globalThis.Response, maxBytes: number): Promise<string> {
+export async function readBoundedText(response: globalThis.Response, maxBytes: number): Promise<string> {
   const contentLength = response.headers.get('content-length');
   if (contentLength && Number(contentLength) > maxBytes) {
     throw new Error('PAYLOAD_TOO_LARGE');
