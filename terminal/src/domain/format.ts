@@ -52,8 +52,7 @@ export function formatSignedPnlUsd(value: number | null | undefined): string {
  */
 export function formatQuoteCents(value: number | null | undefined): string {
   if (!isValidNumber(value)) return UNAVAILABLE;
-  const cents = Math.round(value * 1000) / 10;
-  const text = Number.isInteger(cents) ? String(cents) : cents.toFixed(1);
+  const text = String(Math.round(value * 10_000) / 100);
   return `${text}¢`;
 }
 

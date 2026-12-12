@@ -1,3 +1,4 @@
+import { MarketPanels } from './components/MarketPanels';
 import { Lock, Settings } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { DecisionRail } from './components/DecisionRail';
@@ -17,6 +18,9 @@ export default function App() {
   if (!store.ready) return <main role="status" className="p-5">Checking data source…</main>;
   const local = store.bridgeStatus.localCollector && snapshot.provenance === 'connected';
 
+  const publicData = local && store.bridgeStatus.marketFeeds;
+  const sampled = snapshot.candlesMode === 'sampled_decisions_only';
+  const candleState = snapshot.feeds.find(feed => feed.feed === 'candles')?.status;
   return (
     <div className="min-h-screen bg-[#0B1016] text-[#E8EEF5] flex flex-col">
       {/* Compact 52px Header */}
@@ -71,7 +75,19 @@ export default function App() {
               : 'Loading the current window…')}
             <span className="md:hidden"> · {snapshot.healthSummary.label}</span>
           </span>
-          <span className="sm:ml-auto text-[#98A9BC]">1m candles and trade tape unavailable</span>
+          {publicData ? (
+            <div className="sm:ml-auto flex flex-wrap items-center gap-1">
+              {candleState !== 'healthy' && (
+                <span className="mr-2 text-[#FCD584]">{store.marketFailed ? 'Public feeds unavailable' :
+                  store.market ? 'Coinbase candles ' + candleState : 'Waiting for market data'}</span>
+              )}
+              <button disabled={candleState !== 'healthy'} aria-pressed={!sampled}
+                className="rounded px-2 py-1 cursor-pointer aria-pressed:bg-[#25374C] disabled:opacity-60"
+                onClick={() => store.setShowSettlement(false)}>Coinbase BTC-USD · 1m</button>
+              <button aria-pressed={sampled} className="rounded px-2 py-1 cursor-pointer aria-pressed:bg-[#25374C]"
+                onClick={() => store.setShowSettlement(true)}>Settlement samples</button>
+            </div>
+          ) : <span className="sm:ml-auto text-[#98A9BC]">Offline · Public feeds disabled</span>}
         </div>
       )}
 
@@ -119,8 +135,8 @@ export default function App() {
           <div className="min-[900px]:col-span-8 xl:col-span-8 flex flex-col">
             <Suspense fallback={<div role="status" className="p-4">Loading chart…</div>}>
               <CandleChart
-                key={store.view + snapshot.provenance}
-                candles={snapshot.candles}
+                key={store.view + snapshot.provenance + snapshot.candlesMode}
+                candles={sampled ? [] : snapshot.candles}
                 candlesMode={snapshot.candlesMode}
                 sampledDecisionPoints={snapshot.sampledDecisionPoints}
                 evaluated={snapshot.evaluated}
@@ -153,6 +169,9 @@ export default function App() {
             />
           </div>
         </div>
+
+        {publicData && <MarketPanels market={store.market} clock={snapshot.clockMs}
+          waiting={!snapshot.evaluated.raw} failed={store.marketFailed} />}
 
         {/* Lower Evidence, Trades, Paper Results & Feed Health Panel */}
         <LowerEvidencePanel

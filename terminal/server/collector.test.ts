@@ -73,13 +73,18 @@ test('local GET routes isolate file access, recover after unmount and reject con
   const addr = server.address();
   assert.ok(addr && typeof addr !== 'string');
   app.use(loopbackGuard(addr.port));
-  app.use('/api/bridge', collectorRouter([a, b], () => clock));
+  app.use('/api/bridge', collectorRouter([a, b], () => clock, async active => ({
+    ticker: active.contract_ticker, receivedAt: clock, spot: [], contracts: [], candles: [],
+    book: { yes: [], no: [], receivedAt: clock },
+  })));
   const get = (path: string, init?: RequestInit) =>
     fetch('http://127.0.0.1:' + addr.port + '/api/bridge/' + path, init);
   assert.equal((await get('history')).status, 503);
   assert.equal((await get('history', { method: 'POST' })).status, 405);
   assert.equal((await get('status', { headers: { origin: 'https://other.invalid' } })).status, 403);
   assert.equal((await get('history?path=outside')).status, 400);
+  assert.equal((await get('market?ticker=OTHER')).status, 400);
+  assert.equal((await get('market', { method: 'POST' })).status, 405);
   assert.equal((await get('unknown')).status, 404);
   assert.equal((await get('status')).headers.get('cache-control'), 'no-store');
   await writeFile(file, JSON.stringify(tick()));
@@ -88,8 +93,15 @@ test('local GET routes isolate file access, recover after unmount and reject con
   await writeFile(join(a, tickName(clock)), JSON.stringify(tick(later)));
   assert.equal((await (await get('history')).json()).decisions.length, 2);
   assert.equal((await (await get('health')).json()).decision_timestamp_utc, later.timestamp);
+  if (process.env.BTC15_OFFLINE !== '1') {
+    assert.equal((await (await get('market')).json()).ticker, sample.contract_ticker);
+    assert.equal((await (await get('health')).json()).book_received_utc, later.timestamp);
+  } else {
+    assert.equal((await get('market')).status, 404);
+  }
   await rename(a, join(root, 'offline'));
   assert.equal((await get('history')).status, 503);
+  assert.equal((await (await get('health')).json()).book_received_utc, null);
   await rename(join(root, 'offline'), a);
   assert.equal((await get('history')).status, 200);
   await writeFile(join(b, tickName(clock)), JSON.stringify(tick({ ...later, settlement_index: 1 })));

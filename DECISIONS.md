@@ -12,6 +12,10 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-011 · Public data for the local terminal
+
+Accepted December 12, 2026 for #45. Fetch Coinbase BTC-USD candles and prints and Kalshi trade and book snapshots from the loopback server only on request. Derive the Kalshi ticker from the active paper report. No user-specified URL, execution endpoint, scheduled capture or credentials. Use an in-memory cache and expose provider failures separately from paper decisions. The tape is sampled and book age is local receipt age. The earlier depth trial remains closed. Set `BTC15_OFFLINE=1` for file-only operation.
+
 ### ADR-010 · Read paper monitor files locally
 
 Accepted December 12, 2026 for #43. Keep BTC / 15 under `terminal/`. Its Express server binds to loopback for local collection, selects the active UTC window, and validates and normalizes the existing monitor envelopes. This avoids a second network service. The separate optional HTTPS proxy retains its original restrictions. Missing one-minute candles or trades remain unavailable. The terminal owns no strategy, execution, or paper state.
