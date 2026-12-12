@@ -1,4 +1,6 @@
-import { MarketPanels } from './components/MarketPanels';
+import { ArchivePicker } from './components/ArchivePicker';
+import { LiquidityMap } from './components/LiquidityMap';
+import { DepthPanel, MarketPanels } from './components/MarketPanels';
 import { Lock, Settings } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { DecisionRail } from './components/DecisionRail';
@@ -94,6 +96,8 @@ export default function App() {
       {/* Replay & Local Import Controls Bar */}
       {store.view === 'replay' && (
         <ReplayBar
+          archive={store.bridgeStatus.localCollector && <ArchivePicker key={store.importedBundle?.imported_at_utc}
+            onLoad={store.importLocalFile} />}
           bundle={store.activeReplayBundle}
           hasCustomImport={store.importedBundle !== null}
           importStatus={store.importStatus}
@@ -172,6 +176,15 @@ export default function App() {
 
         {publicData && <MarketPanels market={store.market} clock={snapshot.clockMs}
           waiting={!snapshot.evaluated.raw} failed={store.marketFailed} />}
+
+        {(publicData || (store.view === 'replay' && !!store.activeReplayBundle.books?.length)) && (
+          <div className={publicData ? '' : 'grid grid-cols-1 gap-3 lg:grid-cols-2'}>
+            {!publicData && <DepthPanel replay book={snapshot.books.at(-1) ?? null} clock={snapshot.clockMs}
+              available={!!snapshot.books.length} message="No recorded depth at this replay time" />}
+            <LiquidityMap key={store.view + snapshot.evaluated.raw?.contract_ticker} books={snapshot.books}
+              start={Math.floor(snapshot.clockMs / 900000) * 900000} />
+          </div>
+        )}
 
         {/* Lower Evidence, Trades, Paper Results & Feed Health Panel */}
         <LowerEvidencePanel

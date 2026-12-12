@@ -225,9 +225,11 @@ BTC15_OFFLINE=1 npm --prefix terminal test
 python3 -m pytest tests/ -q
 ```
 
-The browser test launches the production server on a temporary loopback port, freezes both clocks, generates Python reports from the market fixture, verifies stale suppression and a fresh update, and exercises mobile, keyboard dismissal, export, Replay and mode changes. It checks input files for changes. The default run keeps the public market route disabled. The `--feeds` run intercepts provider requests in a test-only Node preload, switches charts and venues, verifies both ladders and export contents, and simulates a market outage. Only fixture screenshots belong in public evidence.
+The browser test launches the production server on a temporary loopback port, freezes both clocks, generates Python reports from the market fixture, verifies stale suppression and a fresh update, and exercises mobile, keyboard dismissal, export, Replay and mode changes. It checks input files for changes. The default run keeps the public market route disabled. The `--feeds` run intercepts provider requests in a test-only Node preload, switches charts and venues, verifies both ladders and export contents, and simulates a market outage. Both profiles exercise a synthetic completed depth window with four deliberate gaps, inspect bid bands by keyboard, scrub before the first observation and test closed Demo outcomes and rewind. Only fixture screenshots belong in public evidence.
 
 For the read-only smoke test, run `npm --prefix terminal run collector`. Compare the current UTC contract and a matching report timestamp under `/api/bridge/history` with the monitor file. Check target, reference, probability, bid/ask quotes, fees, edge, decision, reason and source flags. At rollover, expect a waiting state until a valid tick arrives. Stop with Ctrl+C.
 
 
 With an active report, inspect `/api/bridge/market` and `/api/bridge/health`. Confirm the matching ticker, completed candles, venue-specific prints and depth receipt time. Missing sides and empty feeds may be legitimate. Never count a stale book as current. Confirm that offline mode omits the market route and that Demo and Replay do not request it.
+
+For archive smoke checks, inspect `/api/bridge/archive` for completed UTC opening times, then read `/api/bridge/archive/<window-open-ms>` for one listed window. Confirm that books and reports have the same ticker and that receipts are inside the window. The list is based on candidate filenames. An empty list or missing match can be legitimate. Never publish raw capture data.

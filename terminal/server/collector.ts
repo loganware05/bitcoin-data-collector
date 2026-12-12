@@ -1,11 +1,11 @@
 import { createMarketReader } from './market.ts';
 import express from 'express';
-import { constants } from 'node:fs';
-import { open, readdir, stat } from 'node:fs/promises';
+import { createArchive, readJson } from './archive.ts';
+import { readdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { getWindowBoundsMs } from '../src/domain/clock.ts';
-import { monitorReports } from '../src/domain/evidence.ts';
+import { MAX_IMPORT_BYTES, monitorReports } from '../src/domain/evidence.ts';
 import type { MarketSnapshot, RawDecisionReport } from '../src/domain/types.ts';
 import { createRateLimiter } from './readOnlyProxy.ts';
 
@@ -19,19 +19,6 @@ export function tickDirectories(env: NodeJS.ProcessEnv): string[] {
 
 export function tickName(ms: number): string {
   return 'kxbtc15m_tick_' + new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z.json';
-}
-
-async function readTick(file: string, now: number) {
-  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = await handle.stat();
-    if (!info.isFile() || !info.size || info.size > 128 * 1024) return null;
-    const bytes = Buffer.alloc(info.size);
-    if ((await handle.read(bytes)).bytesRead !== bytes.length) return null;
-    return monitorReports(JSON.parse(bytes.toString('utf8')), now);
-  } finally {
-    await handle.close();
-  }
 }
 
 // Monitor files are append-only, named by the second the request started.
@@ -65,7 +52,7 @@ class TickDirectory {
       for (const name of names) {
         if (this.cache.has(name)) continue;
         try {
-          const rows = await readTick(join(this.root, name), now);
+          const rows = monitorReports(await readJson(join(this.root, name)), now);
           if (rows) this.cache.set(name, rows);
         } catch {
           // Missing seconds, symlinks and partial writes carry no evidence.
@@ -103,7 +90,8 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
   const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   let pending: Promise<RawDecisionReport[][]> | undefined;
   let observed: MarketSnapshot | null = null;
-  const paths = ['/decision/latest', '/history', '/health'];
+  const archive = createArchive(roots, clock);
+  const paths = ['/archive', '/decision/latest', '/history', '/health'];
   const offline = process.env.BTC15_OFFLINE === '1';
   if (!offline) paths.push('/market');
   router.use(async (req, res) => {
@@ -116,8 +104,17 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
       reason: 'Reading local KXBTC15M paper reports. No credentials required.',
       allowedEndpoints: paths, configuredOriginHost: null,
     });
-    if (!paths.includes(req.path)) return res.sendStatus(404);
     try {
+      if (req.path === '/archive') return res.json(await archive());
+      const selection = /^\/archive\/(\d{13})$/.exec(req.path);
+      if (selection) {
+        const window = await archive(Number(selection[1]));
+        if (!window) return res.sendStatus(404);
+        const payload = JSON.stringify(window);
+        if (Buffer.byteLength(payload) > MAX_IMPORT_BYTES) return res.sendStatus(413);
+        return res.type('json').send(payload);
+      }
+      if (!paths.includes(req.path)) return res.sendStatus(404);
       pending ??= Promise.all(directories.map(dir => dir.read(clock())))
         .finally(() => { pending = undefined; });
       const rows = activeReports((await pending).flat(), clock());

@@ -109,3 +109,61 @@ test('local GET routes isolate file access, recover after unmount and reject con
   clock = Date.parse(sample.close_time_utc);
   assert.equal((await get('history')).status, 503);
 });
+
+test('archive requires matching, completed local pairs and rejects symlinks and conflicting copies', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'depth-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const a = join(root, 'a'), b = join(root, 'b');
+  const name = tickName(now);
+  const start = Date.parse(sample.open_time_utc);
+  const close = Date.parse(sample.close_time_utc);
+  const row = {
+    contract_ticker: sample.contract_ticker, timestamp: sample.timestamp,
+    open_time_utc: sample.open_time_utc, close_time_utc: sample.close_time_utc,
+    book_received: new Date(now + 500).toISOString(),
+    raw_book: { orderbook_fp: { yes_dollars: [['0.415', '123.5']], no_dollars: [] } },
+  };
+  const sidecar = (data = row) => JSON.stringify({ version: 1, decision_file: name, samples: [data] });
+  for (const dir of [a, b]) {
+    await mkdir(join(dir, 'depth_v1'), { recursive: true });
+    await writeFile(join(dir, name), JSON.stringify(tick()));
+  }
+  const file = join(a, 'depth_v1', name);
+  await writeFile(file, sidecar());
+  let clock = now;
+  const app = express();
+  app.use(collectorRouter([a, b], () => clock));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => { server.close(); });
+  await once(server, 'listening');
+  const addr = server.address();
+  assert.ok(addr && typeof addr !== 'string');
+  const get = (path = '/' + start, method = 'GET') =>
+    fetch('http://127.0.0.1:' + addr.port + '/archive' + path, { method });
+  assert.deepEqual(await (await get('')).json(), []);
+  assert.equal((await get()).status, 404);
+  assert.equal((await get('/secret')).status, 404);
+  assert.equal((await get('?path=outside')).status, 400);
+  assert.equal((await get('', 'POST')).status, 405);
+  clock = close + 60001;
+  assert.deepEqual(await (await get('')).json(), [start]);
+  const bundle = await (await get()).json();
+  assert.equal(bundle.books[0].yes[0].size, 123.5);
+  assert.deepEqual(bundle.books[0].no, []);
+  assert.equal(bundle.decisions.length, 1);
+  assert.ok(!JSON.stringify(bundle).includes('raw_book'));
+  for (const invalid of [{ ...row, contract_ticker: 'OTHER' }, { ...row, book_received: sample.close_time_utc },
+    { ...row, timestamp: later.timestamp }, { ...row, book_received: 'bad' }]) {
+    await writeFile(file, sidecar(invalid));
+    assert.equal((await get()).status, 404);
+  }
+  await writeFile(join(root, 'outside'), sidecar());
+  await rm(file);
+  await symlink(join(root, 'outside'), file);
+  assert.equal((await get()).status, 404);
+  await rm(file);
+  await writeFile(file, sidecar());
+  await writeFile(join(b, 'depth_v1', name), sidecar({ ...row, book_received: later.timestamp }));
+  clock += 60001;
+  assert.equal((await get()).status, 409);
+});

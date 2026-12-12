@@ -1,3 +1,4 @@
+import { parseBooks, visibleBooks } from './depth';
 import { parseUtcMs } from './clock';
 import { deduplicateTrades } from './trades';
 import type {
@@ -10,6 +11,7 @@ import type {
   RecordProvenance,
   ReplayBundle,
   TradeRecord,
+  TimedBook,
   WindowOutcomeRecord,
 } from './types';
 
@@ -249,8 +251,9 @@ export function parseImportedContent(params: {
 
   let rawDecisions: unknown[] = [];
   let rawCandles: unknown[] = [];
+  let rawBooks: unknown[] = [];
   let rawTrades: unknown[] = [];
-  let rawOutcomes: WindowOutcomeRecord[] = [];
+  let rawOutcomes: unknown[] = [];
   let label = fileName;
 
   let parsedAsJson = false;
@@ -274,14 +277,16 @@ export function parseImportedContent(params: {
           rawDecisions = [obj.raw_decision];
         }
         if (Array.isArray(obj.window_candles)) rawCandles = obj.window_candles;
+        if (Array.isArray(obj.window_books)) rawBooks = obj.window_books;
         if (Array.isArray(obj.window_trades)) rawTrades = obj.window_trades;
       } else if (Array.isArray(obj.decisions) && ('series' in obj || 'count' in obj || 'approved_for_execution' in obj)) {
         rawDecisions = [obj];
       } else if (Array.isArray(obj.decisions)) {
         rawDecisions = obj.decisions;
         if (Array.isArray(obj.candles)) rawCandles = obj.candles;
+        if (Array.isArray(obj.books)) rawBooks = obj.books;
         if (Array.isArray(obj.trades)) rawTrades = obj.trades;
-        if (Array.isArray(obj.outcomes)) rawOutcomes = obj.outcomes as WindowOutcomeRecord[];
+        if (Array.isArray(obj.outcomes)) rawOutcomes = obj.outcomes;
         if (typeof obj.label === 'string' && obj.label.trim()) label = obj.label.trim();
       } else {
         // Single raw decision report
@@ -377,16 +382,43 @@ export function parseImportedContent(params: {
   const candlesMode: ReplayBundle['candlesMode'] =
     candles.length > 0 ? 'ohlcv' : 'sampled_decisions_only';
 
-  if (candles.length === 0) {
+  if (candles.length === 0 && !rawBooks.length) {
     warnings.push(
       'No candles included in import. Chart displays sampled settlement reference points with gaps rather than fabricating OHLCV bars.'
     );
   }
-  if (trades.length === 0) {
+  if (trades.length === 0 && !rawBooks.length) {
     warnings.push('No trades included in import. Trade tape remains empty rather than fabricating fills.');
   }
 
+  const outcomes = new Map<string, WindowOutcomeRecord | null>();
+  const expectedClose = new Map(decisions.map(d => [d.contract_ticker, Date.parse(d.close_time_utc)]));
+  rawOutcomes.forEach((raw, index) => {
+    const o = raw as WindowOutcomeRecord;
+    const ticker = o?.contract_ticker;
+    const closed = o?.exit_status === 'closed';
+    const missing = o?.exit_status === 'missing_market';
+    const invalid = !ticker || typeof ticker !== 'string' || parseUtcMs(o.close_time_utc) === null ||
+      !['YES', 'NO', 'MISSING', 'UNRESOLVED'].includes(o.outcome) ||
+      !['closed', 'unresolved', 'no_trade', 'missing_market'].includes(o.exit_status) ||
+      missing !== (o.outcome === 'MISSING') ||
+      (!missing && !expectedClose.has(ticker)) ||
+      (expectedClose.has(ticker) && expectedClose.get(ticker) !== Date.parse(o.close_time_utc)) ||
+      (closed && (!Number.isFinite(o.paper_closed_pnl) || o.outcome === 'UNRESOLVED'));
+    if (invalid || outcomes.has(ticker)) {
+      if (outcomes.has(ticker)) outcomes.set(ticker, null);
+      rejectedRows.push({ index: index + 1, reason: 'Invalid, duplicate or unmatched paper outcome.' });
+      return;
+    }
+    outcomes.set(ticker, { contract_ticker: ticker, close_time_utc: o.close_time_utc, outcome: o.outcome,
+      exit_status: o.exit_status, settlement_price: asFiniteNumberOrNull(o.settlement_price),
+      paper_closed_pnl: closed ? o.paper_closed_pnl : null });
+  });
+
+  const books = parseBooks(rawBooks, decisions);
+  if (books.length < rawBooks.length) warnings.push('Skipped invalid, unmatched or duplicate depth records.');
   const bundle: ReplayBundle = {
+    books,
     schema_version: 'btc15.bundle.v1',
     provenance: 'imported',
     label,
@@ -394,7 +426,7 @@ export function parseImportedContent(params: {
     decisions,
     candles,
     trades,
-    outcomes: rawOutcomes,
+    outcomes: [...outcomes.values()].filter((o): o is WindowOutcomeRecord => !!o),
     candlesMode,
   };
 
@@ -421,6 +453,7 @@ export function buildWindowExportArtifact(params: {
   allDecisions: RawDecisionReport[];
   allCandles: Candle[];
   allTrades: TradeRecord[];
+  allBooks?: TimedBook[];
 }): ExportedWindowArtifact {
   const { provenance, view, label, clockMs, evaluated, allDecisions, allCandles, allTrades } = params;
   const raw = evaluated.raw;
@@ -471,5 +504,6 @@ export function buildWindowExportArtifact(params: {
     window_decisions: windowDecisions,
     window_candles: windowCandles,
     window_trades: windowTrades,
+    window_books: visibleBooks(params.allBooks, raw, clockMs),
   };
 }

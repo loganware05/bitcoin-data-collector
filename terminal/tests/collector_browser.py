@@ -1,5 +1,6 @@
 """Exercise the production server with actual Python decisions and synthetic market inputs."""
 import json
+import math
 import os
 import socket
 import subprocess
@@ -33,6 +34,67 @@ def write_tick(directory, age, price):
     file = directory / when.strftime('kxbtc15m_tick_%Y%m%dT%H%M%SZ.json')
     file.write_text(json.dumps(tick))
     return file
+
+
+def write_archive(ticks):
+    depth = ticks / 'depth_v1'
+    depth.mkdir()
+    source = json.loads(next(ticks.glob('*.json')).read_text())
+    start = CLOCK.replace(minute=0)
+    for i in range(60):
+        if i in (9, 10, 25, 41):
+            continue
+        at = start + timedelta(seconds=i * 15 + 3)
+        name = at.strftime('kxbtc15m_tick_%Y%m%dT%H%M%SZ.json')
+        report = dict(source['decisions'][0], timestamp=at.isoformat(), contract_ticker='KXBTC15M-ARCHIVE',
+                      open_time_utc=start.isoformat(), close_time_utc=(start + timedelta(minutes=15)).isoformat(),
+                      settlement_index=65580 + round(30 * math.sin(i / 8), 2))
+        (ticks / name).write_text(json.dumps(dict(source, timestamp=at.isoformat(), decisions=[report])))
+        best = 48 + round(18 * math.sin(i / 8))
+        book = {key: [[(top - j * 2) / 100, 1 + (i * 13 + j * 37) ** 2 % 850]
+                      for j in range(10)] for key, top in [('yes_dollars', best), ('no_dollars', 98 - best)]}
+        sample = dict(report, book_received=(at + timedelta(seconds=1)).isoformat(),
+                      raw_book=dict(orderbook_fp=book))
+        (depth / name).write_text(json.dumps(dict(version=1, decision_file=name, samples=[sample])))
+
+
+def inspect_archive(page, evidence):
+    picker = page.get_by_label('Local depth window UTC')
+    picker.select_option(value=str(int(CLOCK.replace(minute=0).timestamp() * 1000)))
+    heat = page.get_by_role('region', name='Liquidity heatmap')
+    expect(heat).to_contain_text('56 samples')
+    expect(page.get_by_role('region', name='Recorded order book')).to_contain_text('Two-sided')
+    heat.get_by_role('button', name='NO bids').click()
+    price = heat.get_by_label('Inspect price band')
+    price.press('Home')
+    price.press('ArrowRight')
+    expect(heat).to_contain_text('5–10¢')
+    price.press('ArrowUp')
+    for _ in range(4):
+        price.press('ArrowUp')
+    expect(heat).to_contain_text('30–35¢')
+    page.screenshot(path=evidence / 'replay.png', full_page=True)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.wait_for_timeout(350)
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.screenshot(path=evidence / 'replay-mobile.png', full_page=True)
+    page.set_viewport_size({'width': 1440, 'height': 960})
+    timeline = page.get_by_role('slider', name='Replay timeline scrubber (no look-ahead)')
+    timeline.press('Home')
+    expect(heat).to_contain_text('0 samples')
+    expect(page.get_by_role('table', name='YES bid depth')).to_have_count(0)
+    page.get_by_role('button', name='Step forward 15 seconds').click()
+    expect(heat).to_contain_text('1 sample')
+    page.get_by_role('button', name='Clear import').click()
+    expect(heat).to_have_count(0)
+    timeline.press('End')
+    page.get_by_role('tab', name='Paper results').click()
+    history = page.get_by_role('region', name='Closed paper history')
+    expect(history).to_contain_text('2 wins')
+    expect(history).to_contain_text('+$3.40')
+    page.get_by_role('tabpanel').screenshot(path=evidence / 'paper.png')
+    timeline.press('Home')
+    expect(history).to_have_count(0)
 
 
 def exercise(base, temp, ticks, evidence, public):
@@ -88,6 +150,7 @@ def exercise(base, temp, ticks, evidence, public):
         data = json.loads(artifact.read_text())
         assert data['window_decisions'][-1]['settlement_index'] == 65625.15
         if public:
+            assert len(data['window_books']) == 1
             assert len(data['window_trades']) == 19
             assert data['window_candles'][-1]['time_sec'] == NOW // 1000 - 60
         else:
@@ -97,9 +160,12 @@ def exercise(base, temp, ticks, evidence, public):
         upload.set_input_files(str(artifact))
         expect(page.get_by_test_id('imported-badge')).to_be_visible()
         expect(page.get_by_role('region', name='Kalshi order book')).to_have_count(0)
+        if public:
+            expect(page.get_by_role('region', name='Recorded order book')).to_contain_text('48¢')
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
-        upload.set_input_files([str(latest), str(sorted(ticks.iterdir())[0])])
+        upload.set_input_files([str(latest), str(sorted(ticks.glob('kxbtc15m_tick_*.json'))[-2])])
         expect(page.get_by_text('Loaded local import', exact=False)).to_contain_text('2 decision rows')
+        inspect_archive(page, evidence)
         page.get_by_role('button', name='Terminal', exact=True).click()
         page.get_by_role('button', name='Demo', exact=True).click()
         expect(page.get_by_test_id('demo-badge')).to_be_visible()
@@ -125,6 +191,7 @@ def main():
         for i, price in enumerate([65560, 65577, 65572, 65580, 65584, 65573, 65591, 65600,
                                    65585, 65582, 65574, 65597, 65601, 65610, 65602, 65620]):
             write_tick(ticks, 270 - 15 * i, price)
+        write_archive(ticks)
         # Freeze both clocks outside application code. The last initial tick is stale.
         clock = temp / 'clock.mjs'
         clock.write_text(f'Date.now = () => {NOW};')
@@ -149,7 +216,7 @@ def main():
                     if server.poll() is not None or monotonic() > deadline:
                         raise
                     sleep(0.1)
-            before = {f: f.read_bytes() for f in ticks.iterdir()}
+            before = {f: f.read_bytes() for f in ticks.rglob('*.json')}
             exercise(base, temp, ticks, evidence, public)
             assert all(file.read_bytes() == data for file, data in before.items())
             print('PASS: monitor fixture, update, mobile, keyboard, export, replay, mode isolation')

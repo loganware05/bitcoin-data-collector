@@ -50,32 +50,12 @@ export function MarketPanels({ market, clock, waiting, failed }: {
 }) {
   const [spot, setSpot] = useState(false);
   const book = market?.book ?? null;
-  const state = bookState(book, clock);
-  const valid = state === 'Two-sided' || state === 'One-sided';
-  const max = Math.max(0, ...[...(book?.yes ?? []), ...(book?.no ?? [])].map(row => row.size));
   const prints = spot ? market?.spot : market?.contracts;
   const latestAge = prints?.length ? Math.max(0, Math.floor((clock - Date.parse(prints[0].timestamp)) / 1000)) : null;
   const message = waiting ? 'Awaiting an active contract' : failed ? 'Feed unavailable' : 'Loading market data…';
   return (
     <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <section aria-label="Kalshi order book" className={panel}>
-        <div className={heading}>
-          <h2 className="font-semibold">Kalshi depth</h2>
-          <span className={state === 'Two-sided' ? 'text-[#9BB1C7]' : 'text-[#FCD584]'}>
-            {market ? state : message}
-            {book && ' · Received ' + Math.max(0, Math.floor((clock - book.receivedAt) / 1000)) + 's ago'}
-          </span>
-        </div>
-        {book && valid ? (
-          <div className="grid grid-cols-2 divide-x divide-[#26384A]">
-            <Ladder name="YES" bids={book.yes} opposite={book.no[0]} max={max} color="#35D3BA" />
-            <Ladder name="NO" bids={book.no} opposite={book.yes[0]} max={max} color="#FF8989" />
-          </div>
-        ) : <p className="p-4 text-[#98A9BC]">{market ? 'No usable current depth.' : message}</p>}
-        <p className="border-t border-[#1F2D3D] px-3 py-2 text-[11px] text-[#98A9BC]">
-          Up to 10 levels per side · Bars compare resting size · Receipt time on this computer
-        </p>
-      </section>
+      <DepthPanel book={book} clock={clock} available={!!market} message={message} />
       <section aria-label="Public trade tape" className={panel}>
         <div className={heading}>
           <h2 className="font-semibold">Trade tape</h2>
@@ -109,5 +89,33 @@ export function MarketPanels({ market, clock, waiting, failed }: {
         </p>
       </section>
     </div>
+  );
+}
+
+export function DepthPanel({ book, clock, replay, available, message }: {
+  book: ContractBook | null; clock: number; replay?: boolean; available: boolean; message: string;
+}) {
+  const state = bookState(book, clock);
+  const valid = state === 'Two-sided' || state === 'One-sided';
+  const max = Math.max(0, ...[...(book?.yes ?? []), ...(book?.no ?? [])].map(row => row.size));
+  return (
+      <section aria-label={replay ? 'Recorded order book' : 'Kalshi order book'} className={panel}>
+        <div className={heading}>
+          <h2 className="font-semibold">{replay ? 'Recorded depth' : 'Kalshi depth'}</h2>
+          <span className={state === 'Two-sided' ? 'text-[#9BB1C7]' : 'text-[#FCD584]'}>
+            {available ? state : message}
+            {book && ' · Received ' + Math.max(0, Math.floor((clock - book.receivedAt) / 1000)) + 's ago'}
+          </span>
+        </div>
+        {book && valid ? (
+          <div className="grid grid-cols-2 divide-x divide-[#26384A]">
+            <Ladder name="YES" bids={book.yes} opposite={book.no[0]} max={max} color="#35D3BA" />
+            <Ladder name="NO" bids={book.no} opposite={book.yes[0]} max={max} color="#FF8989" />
+          </div>
+        ) : <p className="p-4 text-[#98A9BC]">{available ? 'No usable current depth.' : message}</p>}
+        <p className="border-t border-[#1F2D3D] px-3 py-2 text-[11px] text-[#98A9BC]">
+          Up to 10 levels per side · Bars compare resting size · {replay ? 'Recorded receipt time' : 'Receipt time on this computer'}
+        </p>
+      </section>
   );
 }

@@ -1,3 +1,4 @@
+import { visibleBooks } from '../domain/depth';
 import { useLocalMarket } from './useLocalMarket';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -262,7 +263,7 @@ export function useTerminalStore() {
   const active = remoteDecisions.at(-1);
   const marketTicker = view === 'terminal' && dataMode === 'connected' && bridgeStatus.marketFeeds &&
     active && Date.parse(active.close_time_utc) > remoteClockMs ? active.contract_ticker : null;
-  const { market, marketFailed } = useLocalMarket(marketTicker, remoteClockMs);
+  const { market, marketFailed, books } = useLocalMarket(marketTicker, remoteClockMs);
   const [showSettlement, setShowSettlement] = useState(false);
 
   // --- Unified Normalized Snapshot Derived From Active View & Mode ---
@@ -326,6 +327,7 @@ export function useTerminalStore() {
         candlesMode: activeReplayBundle.candlesMode,
         sampledDecisionPoints: slice.sampledDecisionPoints,
         trades: slice.visibleTrades,
+        books: slice.books,
         levels: slice.visibleLevels,
         decisionHistory,
         allVisibleDecisions: slice.visibleDecisions,
@@ -421,6 +423,7 @@ export function useTerminalStore() {
           timestamp: row.timestamp,
         }]) : [],
         trades,
+        books: local ? visibleBooks(books, latestReport, remoteClockMs) : [],
         levels: sampled ? [] : levels,
         decisionHistory,
         allVisibleDecisions: reports,
@@ -505,6 +508,7 @@ export function useTerminalStore() {
       candlesMode: 'ohlcv' as const,
       sampledDecisionPoints: slice.sampledDecisionPoints,
       trades: slice.visibleTrades,
+      books: [],
       levels: slice.visibleLevels,
       decisionHistory,
       allVisibleDecisions: historyReports,
@@ -524,6 +528,7 @@ export function useTerminalStore() {
     settings,
     remoteDecisions,
     market,
+    books,
     showSettlement,
     remoteCandles,
     remoteTrades,
@@ -615,9 +620,8 @@ export function useTerminalStore() {
       setImportedBundle(result.bundle);
       setView('replay');
       setReplayPlaying(false);
-      const firstDecisionMs = parseUtcMs(result.bundle.decisions[result.bundle.decisions.length - 1].timestamp);
-      const bounds = getBundleTimeBounds(result.bundle);
-      setReplayClockMs(firstDecisionMs ?? bounds.minClockMs);
+      const lastDecisionMs = Date.parse(result.bundle.decisions.at(-1)!.timestamp);
+      setReplayClockMs(Math.max(lastDecisionMs, result.bundle.books?.at(-1)?.receivedAt ?? 0));
       setChartNotice(
         `Loaded local import "${result.bundle.label}" (${result.acceptedDecisions} decision rows, isolated from Demo).`
       );
@@ -643,6 +647,7 @@ export function useTerminalStore() {
       allDecisions: snapshot.allVisibleDecisions,
       allCandles: snapshot.candles,
       allTrades: snapshot.trades,
+      allBooks: snapshot.books,
     });
     const json = JSON.stringify(artifact, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
