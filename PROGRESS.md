@@ -1,5 +1,11 @@
 # Progress
 
+## December 12 · BTC / 15 integration for #43
+
+The terminal reads current KXBTC15M paper decisions from the existing monitor, charts recorded settlement samples, and imports monitor ticks or exports in Replay. The collector keeps running independently. The local adapter has no trade prints or one-minute candles. Live execution remains denied.
+
+[Launch instructions](terminal/README.md) · [Validation and rollback](docs/evidence/btc15-terminal/README.md)
+
 ## December 9 · forward paper cohort closed
 
 Both frozen rules missed the $1-per-market objective. Of 672 scheduled windows, 604 had usable verified quotes. Distance reached $1 net in 179 windows and lost $138.17 on closed positions. Distance plus velocity reached it in 159 and lost $52.23 on closed positions. Sixty-eight windows lacked usable observations. Final scoring preserved the original window and both paper clocks (day 23). Live execution remains denied.

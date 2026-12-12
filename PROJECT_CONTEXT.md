@@ -4,6 +4,10 @@
 
 Bitcoin / Kalshi data collector and hourly event scanner: maps BTC price markets, scores fair value, and emits BUY YES / BUY NO / NO TRADE recommendations. Also includes a dedicated **KXBTC15M** 15-minute decision engine (paper-only; live denied).
 
+## Paper terminal
+
+`terminal/` contains the BTC / 15 React app and Express server. Local Connected mode is an opt-in, loopback-only reader of the existing KXBTC15M monitor files. Run `npm --prefix terminal run collector` after `npm --prefix terminal ci`. The Python monitor, schedules, strategy and both paper clocks remain independent. See [terminal documentation](terminal/README.md).
+
 ## Primary data root
 
 `/Volumes/Verdant_AI/btc_kalshi/` (snapshots, models, hourly_outputs, datasets, logs).

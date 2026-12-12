@@ -208,3 +208,21 @@ On the trial host restore the saved original plist from
 path after bootout, then bootstrap that plist and verify fresh baseline ticks.
 This removes the capture opt-in; retain the raw evidence. Revert the P1 PR for
 code rollback. Other jobs and paper strategy configuration are independent.
+
+## BTC / 15 paper terminal
+
+Use Node 22.13+ and the collector Python environment. The optional browser test needs Python Playwright and Chromium. Set `CHROMIUM_PATH` to an installed Chromium executable when needed.
+
+```sh
+npm --prefix terminal ci
+npm --prefix terminal run lint
+npm --prefix terminal test
+npm --prefix terminal audit
+npm --prefix terminal run build
+python3 terminal/tests/collector_browser.py /tmp/btc15-evidence
+python3 -m pytest tests/ -q
+```
+
+The browser test launches the production server on a temporary loopback port, freezes both clocks, generates Python reports from the market fixture, verifies stale suppression and a fresh update, and exercises mobile, keyboard dismissal, export, Replay and mode changes. It checks input files for changes. Only fixture screenshots belong in public evidence.
+
+For the read-only smoke test, run `npm --prefix terminal run collector`. Compare the current UTC contract and a matching report timestamp under `/api/bridge/history` with the monitor file. Check target, reference, probability, bid/ask quotes, fees, edge, decision, reason and source flags. At rollover, expect a waiting state until a valid tick arrives. Stop with Ctrl+C.

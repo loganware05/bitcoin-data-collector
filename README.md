@@ -4,6 +4,19 @@ A decision-grade pipeline for Bitcoin market intelligence and Kalshi-style proba
 
 **This project generates recommendations only — it does not execute trades.**
 
+## BTC / 15 paper terminal
+
+Use Node 22.13 or newer and the existing KXBTC15M paper monitor. Run from this checkout.
+
+```sh
+npm --prefix terminal ci
+npm --prefix terminal run collector
+```
+
+Open [BTC / 15 on this computer](http://127.0.0.1:4315). Connected mode reads the current contract from disk. It shows recorded settlement samples, model probabilities, bid/ask quotes, costs and the engine's paper decision. Demo and file Replay also work offline. Press Ctrl+C to stop the terminal independently of the monitor.
+
+See [setup, data sources and troubleshooting](terminal/README.md) and the [desktop](docs/evidence/btc15-terminal/connected.png) and [mobile](docs/evidence/btc15-terminal/mobile.png) fixture screenshots.
+
 ### Agent skill on Agensi
 
 Use the packaged five-skill workflow in Claude, ChatGPT, Cursor, or any Agensi-compatible agent:
