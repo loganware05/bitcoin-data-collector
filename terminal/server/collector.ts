@@ -1,0 +1,155 @@
+import express from 'express';
+import { constants } from 'node:fs';
+import { open, readdir, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { getWindowBoundsMs } from '../src/domain/clock.ts';
+import { monitorReports } from '../src/domain/evidence.ts';
+import type { RawDecisionReport } from '../src/domain/types.ts';
+import { createRateLimiter } from './readOnlyProxy.ts';
+
+export function tickDirectories(env: NodeJS.ProcessEnv): string[] {
+  if (env.KXBTC15M_OUTPUT_DIR) return [env.KXBTC15M_OUTPUT_DIR];
+  return [...new Set([
+    env.BTC_KALSHI_REMOTE_ROOT || '/Volumes/Verdant_AI/btc_kalshi',
+    env.BTC_KALSHI_LOCAL_ROOT || join(homedir(), '.local/share/verdant-btc-kalshi'),
+  ])].map(root => join(root, 'live_outputs', 'kxbtc15m'));
+}
+
+export function tickName(ms: number): string {
+  return 'kxbtc15m_tick_' + new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z.json';
+}
+
+async function readTick(file: string, now: number) {
+  const handle = await open(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const info = await handle.stat();
+    if (!info.isFile() || !info.size || info.size > 128 * 1024) return null;
+    const bytes = Buffer.alloc(info.size);
+    if ((await handle.read(bytes)).bytesRead !== bytes.length) return null;
+    return monitorReports(JSON.parse(bytes.toString('utf8')), now);
+  } finally {
+    await handle.close();
+  }
+}
+
+// Monitor files are append-only, named by the second the request started.
+// Seed once, then probe only new seconds plus an overlap for slow writes.
+class TickDirectory {
+  private lastScan = 0;
+  private identity = '';
+  private cache = new Map<string, RawDecisionReport[]>();
+
+  constructor(private root: string) {}
+
+  async read(now: number): Promise<RawDecisionReport[]> {
+    try {
+      const info = await stat(this.root);
+      const identity = info.dev + ':' + info.ino;
+      const start = getWindowBoundsMs(now).openMs - 30_000;
+      const first = tickName(start);
+      const last = tickName(now);
+      let names: string[] = [];
+      if (identity !== this.identity || now < this.lastScan || now - this.lastScan > 60_000) {
+        this.cache.clear();
+        names = (await readdir(this.root)).filter(name =>
+          name >= first && name <= last && /^kxbtc15m_tick_\d{8}T\d{6}Z\.json$/.test(name)
+        ).sort().slice(-200);
+      } else {
+        for (let ms = Math.max(start, Math.floor(this.lastScan / 1000) * 1000 - 15_000); ms <= now; ms += 1000) {
+          names.push(tickName(ms));
+        }
+      }
+      for (const name of this.cache.keys()) if (name < first) this.cache.delete(name);
+      for (const name of names) {
+        if (this.cache.has(name)) continue;
+        try {
+          const rows = await readTick(join(this.root, name), now);
+          if (rows) this.cache.set(name, rows);
+        } catch {
+          // Missing seconds, symlinks and partial writes carry no evidence.
+        }
+      }
+      this.identity = identity;
+      this.lastScan = now;
+      return Array.from(this.cache.values()).flat();
+    } catch {
+      this.identity = '';
+      this.cache.clear();
+      return [];
+    }
+  }
+}
+
+export function activeReports(rows: RawDecisionReport[], now: number): RawDecisionReport[] {
+  const unique = new Map<number, RawDecisionReport>();
+  let ticker: string | undefined;
+  for (const row of rows) {
+    const ts = Date.parse(row.timestamp);
+    if (ts > now || now < Date.parse(row.open_time_utc) || now >= Date.parse(row.close_time_utc)) continue;
+    if (ticker && ticker !== row.contract_ticker) throw new Error('Ambiguous contract');
+    ticker = row.contract_ticker;
+    const existing = unique.get(ts);
+    if (existing && JSON.stringify(existing) !== JSON.stringify(row)) throw new Error('Conflicting copies');
+    unique.set(ts, row);
+  }
+  return [...unique.values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)).slice(-200);
+}
+
+export function collectorRouter(roots: string[], clock = Date.now) {
+  const router = express.Router();
+  const directories = roots.map(root => new TickDirectory(root));
+  const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
+  let pending: Promise<RawDecisionReport[][]> | undefined;
+  const paths = ['/decision/latest', '/history', '/health'];
+  router.use(async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.method !== 'GET') return res.sendStatus(405);
+    if (!limiter.allow('local')) return res.sendStatus(429);
+    if (req.url !== req.path) return res.sendStatus(400);
+    if (req.path === '/status') return res.json({
+      localCollector: true, configured: true, enabled: true, sharedPreviewBlocked: false,
+      reason: 'Reading local KXBTC15M paper reports. No credentials required.',
+      allowedEndpoints: paths, configuredOriginHost: null,
+    });
+    if (!paths.includes(req.path)) return res.sendStatus(404);
+    try {
+      pending ??= Promise.all(directories.map(dir => dir.read(clock())))
+        .finally(() => { pending = undefined; });
+      const rows = activeReports((await pending).flat(), clock());
+      const latest = rows.at(-1);
+      if (req.path === '/health') return res.json({
+        status: latest ? 'available' : 'waiting',
+        decision_timestamp_utc: latest?.timestamp ?? null,
+        candles_timestamp_utc: null, trades_timestamp_utc: null,
+      });
+      if (!latest) return res.status(503).json({ error: 'Waiting for a valid paper report in the current window.' });
+      const payload = JSON.stringify(req.path === '/history' ? { decisions: rows } : latest);
+      if (Buffer.byteLength(payload) > 2 * 1024 * 1024) return res.sendStatus(413);
+      return res.type('json').send(payload);
+    } catch {
+      return res.status(409).json({ error: 'Conflicting monitor reports. Directional calls paused.' });
+    }
+  });
+  return router;
+}
+
+export function loopbackGuard(port: number): express.RequestHandler {
+  const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
+  return (req, res, next) => {
+    const host = req.get('host');
+    const origin = req.get('origin');
+    const site = req.get('sec-fetch-site');
+    if (!host || !hosts.has(host) || (origin && origin !== 'http://' + host) ||
+        (site && site !== 'none' && site !== 'same-origin')) {
+      res.sendStatus(403);
+      return;
+    }
+    res.set({
+      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+      'Cross-Origin-Resource-Policy': 'same-origin',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    next();
+  };
+}

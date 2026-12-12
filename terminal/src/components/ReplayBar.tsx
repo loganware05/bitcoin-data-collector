@@ -1,4 +1,5 @@
-import { useRef, type ChangeEvent } from 'react';
+import { MAX_IMPORT_BYTES } from '../domain/evidence';
+import { useState, useRef, type ChangeEvent } from 'react';
 import {
   AlertTriangle,
   Download,
@@ -57,18 +58,27 @@ export function ReplayBar({
   onClearImport,
   onExportWindow,
 }: ReplayBarProps) {
+  const [fileError, setFileError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      const text = typeof reader.result === 'string' ? reader.result : '';
-      onImportFile(file.name, text, file.size);
-    };
-    reader.readAsText(file);
+  const handleFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    if (!files.length) return;
+    setFileError('');
+    const size = files.reduce((total, file) => total + file.size, 0);
+    const name = files.length === 1 ? files[0].name : 'monitor-ticks.json';
+    if (size > MAX_IMPORT_BYTES) return onImportFile(name, '', size);
+    if (files.length > 200 || (files.length > 1 && files.some(f => !/\.json$/i.test(f.name)))) {
+      return setFileError('Select up to 200 JSON ticks or a single JSONL file.');
+    }
+    try {
+      const texts = await Promise.all(files.map(file => file.text()));
+      const content = files.length === 1 ? texts[0] : JSON.stringify(texts.map(text => JSON.parse(text)));
+      onImportFile(name, content, size);
+    } catch {
+      setFileError('Could not read the selected JSON files. Check the file contents.');
+    }
   };
 
   const spanMs = Math.max(1000, maxClockMs - minClockMs);
@@ -175,7 +185,7 @@ export function ReplayBar({
         <div className="flex flex-wrap items-center gap-1.5">
           <input
             ref={fileInputRef}
-            type="file"
+            type="file" multiple
             accept=".json,.jsonl,.ndjson"
             onChange={handleFileChange}
             className="hidden"
@@ -187,7 +197,7 @@ export function ReplayBar({
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-[#16202C] hover:bg-[#1D2B3B] text-[#E8EEF5] border border-[#334861] rounded-sm transition-colors whitespace-nowrap cursor-pointer"
           >
             <FileUp className="w-3.5 h-3.5 text-[#3B82F6]" aria-hidden="true" />
-            Import JSON / JSONL
+            Import ticks / JSONL
           </button>
 
           <a
@@ -249,6 +259,7 @@ export function ReplayBar({
         </span>
       </div>
 
+      {fileError && <p role="alert" className="text-xs text-[#FDE68A]">{fileError}</p>}
       {/* Import Validation & Rejected Rows Feedback */}
       {importStatus && (importStatus.error || importStatus.rejectedRows.length > 0 || importStatus.warnings.length > 0) && (
         <div

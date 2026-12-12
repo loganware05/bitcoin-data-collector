@@ -115,7 +115,7 @@ export function Header({
             >
               <button
                 type="button"
-                onClick={() => onChangeDataMode('demo')}
+                aria-pressed={dataMode === 'demo'} onClick={() => onChangeDataMode('demo')}
                 className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
                   dataMode === 'demo'
                     ? 'bg-[#1D2B3B] text-[#E8EEF5]'
@@ -126,7 +126,7 @@ export function Header({
               </button>
               <button
                 type="button"
-                onClick={() => onChangeDataMode('connected')}
+                aria-pressed={dataMode === 'connected'} onClick={() => onChangeDataMode('connected')}
                 className={`px-2.5 py-1 text-xs font-medium rounded-sm transition-colors whitespace-nowrap cursor-pointer ${
                   dataMode === 'connected'
                     ? 'bg-[#1D2B3B] text-[#E8EEF5]'
@@ -214,7 +214,7 @@ export function Header({
           <div className="flex items-center bg-[#0B1016] border border-[#1F2D3D] rounded p-0.5">
             <button
               type="button"
-              onClick={() => onChangeDataMode('demo')}
+              aria-pressed={dataMode === 'demo'} onClick={() => onChangeDataMode('demo')}
               className={`px-2 py-0.5 text-[11px] font-medium rounded-sm cursor-pointer ${
                 dataMode === 'demo' ? 'bg-[#1D2B3B] text-[#E8EEF5]' : 'text-[#98A9BC]'
               }`}
@@ -223,7 +223,7 @@ export function Header({
             </button>
             <button
               type="button"
-              onClick={() => onChangeDataMode('connected')}
+              aria-pressed={dataMode === 'connected'} onClick={() => onChangeDataMode('connected')}
               className={`px-2 py-0.5 text-[11px] font-medium rounded-sm cursor-pointer ${
                 dataMode === 'connected' ? 'bg-[#1D2B3B] text-[#E8EEF5]' : 'text-[#98A9BC]'
               }`}

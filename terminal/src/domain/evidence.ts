@@ -107,6 +107,38 @@ export function validateRawDecisionReport(
   return { ok: true, report };
 }
 
+/** Decode the Python monitor envelope at both the server and local import boundary. */
+export function monitorReports(input: unknown, cutoff = Infinity): RawDecisionReport[] | null {
+  if (!input || typeof input !== 'object') return null;
+  const tick = input as Record<string, unknown>;
+  if (tick.series !== 'KXBTC15M' || tick.approved_for_execution !== false ||
+      !Array.isArray(tick.decisions) || tick.decisions.length > 32 ||
+      tick.count !== tick.decisions.length || typeof tick.timestamp !== 'string' ||
+      parseUtcMs(tick.timestamp) === null || Date.parse(tick.timestamp) > cutoff ||
+      !/(Z|[+-]00:00)$/.test(tick.timestamp)) return null;
+
+  const rows: RawDecisionReport[] = [];
+  for (const raw of tick.decisions) {
+    const result = validateRawDecisionReport(raw);
+    if (!result.ok || raw.approved_for_execution !== false || raw.series !== 'KXBTC15M') return null;
+    const report = result.report;
+    const open = Date.parse(report.open_time_utc);
+    const close = Date.parse(report.close_time_utc);
+    const timestamp = Date.parse(report.timestamp);
+    if (!/^KXBTC15M-[A-Z0-9.-]{1,48}$/.test(report.contract_ticker) ||
+        !['BUY YES', 'BUY NO', 'NO TRADE'].includes(raw.recommendation) ||
+        ![report.timestamp, report.open_time_utc, report.close_time_utc].every(
+          iso => /(Z|[+-]00:00)$/.test(iso)) ||
+        close - open !== 900_000 || timestamp < open || timestamp >= close ||
+        timestamp > Date.parse(tick.timestamp)) return null;
+    // Optional imported-bundle metadata is outside the Python monitor contract.
+    delete report.engine_levels;
+    delete report.paper_plan;
+    rows.push(report);
+  }
+  return rows;
+}
+
 function validateCandle(input: unknown): Candle | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const o = input as Record<string, unknown>;
@@ -230,7 +262,9 @@ export function parseImportedContent(params: {
       rawDecisions = parsed;
     } else if (parsed && typeof parsed === 'object') {
       const obj = parsed as Record<string, unknown>;
-      if (obj.schema_version === 'btc15.window_export.v1') {
+      if (obj.approved_for_execution === true) {
+        rawDecisions = [obj];
+      } else if (obj.schema_version === 'btc15.window_export.v1') {
         label = typeof (obj.provenance as Record<string, unknown> | undefined)?.label === 'string'
           ? `${fileName} (re-imported export)`
           : fileName;
@@ -241,6 +275,8 @@ export function parseImportedContent(params: {
         }
         if (Array.isArray(obj.window_candles)) rawCandles = obj.window_candles;
         if (Array.isArray(obj.window_trades)) rawTrades = obj.window_trades;
+      } else if (Array.isArray(obj.decisions) && ('series' in obj || 'count' in obj || 'approved_for_execution' in obj)) {
+        rawDecisions = [obj];
       } else if (Array.isArray(obj.decisions)) {
         rawDecisions = obj.decisions;
         if (Array.isArray(obj.candles)) rawCandles = obj.candles;
@@ -278,7 +314,13 @@ export function parseImportedContent(params: {
 
   // Validate and deduplicate decisions by (contract_ticker, timestamp)
   const dedupMap = new Map<string, RawDecisionReport>();
-  rawDecisions.forEach((row, idx) => {
+  const rows = rawDecisions.flatMap((row, idx) => {
+    if (!row || typeof row !== 'object' || !('decisions' in row)) return [row];
+    const reports = monitorReports(row);
+    if (!reports) rejectedRows.push({ index: idx + 1, reason: 'Invalid or unsafe paper monitor tick.' });
+    return reports ?? [];
+  });
+  rows.forEach((row, idx) => {
     const res = validateRawDecisionReport(row);
     if (!res.ok) {
       rejectedRows.push({ index: idx + 1, reason: res.reason });

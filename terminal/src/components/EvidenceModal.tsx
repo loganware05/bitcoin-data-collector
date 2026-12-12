@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useState } from 'react';
 import { Check, Copy, Download, ShieldAlert, X } from 'lucide-react';
 import { formatUtcDateAndTime } from '../domain/format';
@@ -22,6 +23,13 @@ export function EvidenceModal({
 }: EvidenceModalProps) {
   const [copied, setCopied] = useState(false);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    if (!open || !node) return;
+    node.showModal();
+    return () => node.close();
+  }, [open]);
   if (!open) return null;
 
   const rawJson = JSON.stringify(evaluated.raw, null, 2);
@@ -37,11 +45,12 @@ export function EvidenceModal({
   };
 
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
       aria-modal="true"
       aria-labelledby="evidence-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="m-auto w-full max-w-none h-full max-h-none flex items-center justify-center bg-black/75 text-[#E8EEF5] p-4"
       onClick={onClose}
     >
       <div
@@ -169,6 +178,6 @@ export function EvidenceModal({
           </div>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

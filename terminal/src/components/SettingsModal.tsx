@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CheckCircle2, Lock, Server, X } from 'lucide-react';
 import type { BridgeStatusResponse, TerminalSettings } from '../domain/types';
 
@@ -16,14 +17,22 @@ export function SettingsModal({
   onChangeSettings,
   bridgeStatus,
 }: SettingsModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    if (!open || !node) return;
+    node.showModal();
+    return () => node.close();
+  }, [open]);
   if (!open) return null;
 
   return (
-    <div
-      role="dialog"
+    <dialog
+      ref={dialog}
+      onCancel={onClose}
       aria-modal="true"
       aria-labelledby="settings-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      className="m-auto w-full max-w-none h-full max-h-none flex items-center justify-center bg-black/75 text-[#E8EEF5] p-4"
       onClick={onClose}
     >
       <div
@@ -81,7 +90,7 @@ export function SettingsModal({
               {bridgeStatus.reason}
             </p>
 
-            <div className="border-t border-[#182330] pt-2 space-y-1 text-[11px] text-[#98A9BC]">
+            {!bridgeStatus.localCollector && <div className="border-t border-[#182330] pt-2 space-y-1 text-[11px] text-[#98A9BC]">
               <div className="font-semibold text-[#E8EEF5]">
                 Server-only AI Studio Secrets required (never stored in browser):
               </div>
@@ -102,7 +111,7 @@ export function SettingsModal({
                 Private IPs, localhost, HTTP URLs, redirects, arbitrary paths, and execution-enabled
                 reports are strictly blocked by the Node.js proxy.
               </p>
-            </div>
+            </div>}
           </div>
 
           {/* Freshness & Polling Configuration */}
@@ -205,6 +214,6 @@ export function SettingsModal({
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }

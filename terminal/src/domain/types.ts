@@ -255,6 +255,8 @@ export interface TerminalSettings {
 }
 
 export interface BridgeStatusResponse {
+  localCollector?: boolean;
+  statusUnavailable?: boolean;
   configured: boolean;
   enabled: boolean;
   sharedPreviewBlocked: boolean;

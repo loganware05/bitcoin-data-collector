@@ -43,11 +43,11 @@ export function MarketSummaryBar({
         {/* Countdown + Contract Identity (Right on desktop, First on mobile) */}
         <div className="flex items-center justify-between lg:justify-end gap-4 order-1 lg:order-2 border-b lg:border-b-0 border-[#182330] pb-2 lg:pb-0 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 text-xs text-[#98A9BC]">
-              <span className="font-mono-tabular font-semibold text-[#E8EEF5] truncate">
+            <div className="flex flex-col items-start sm:flex-row sm:items-center sm:gap-2 text-xs text-[#98A9BC]">
+              <span className="font-mono-tabular font-semibold text-[#E8EEF5] break-all">
                 {raw?.contract_ticker ?? 'Awaiting contract'}
               </span>
-              <span aria-hidden="true">·</span>
+              <span className="hidden sm:inline" aria-hidden="true">·</span>
               <span className="font-mono-tabular whitespace-nowrap">
                 {formatUtcInterval(raw?.open_time_utc, raw?.close_time_utc)}
               </span>
@@ -149,7 +149,7 @@ export function MarketSummaryBar({
               {formatUsd(spotPrice)}
             </div>
             <div className="text-[11px] text-[#6C7F94] truncate">
-              Distinct · {spotSource || UNAVAILABLE}
+              {spotPrice === null ? 'Separate spot feed' : spotSource || UNAVAILABLE}
             </div>
           </div>
         </div>

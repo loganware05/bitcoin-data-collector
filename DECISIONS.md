@@ -12,6 +12,10 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-010 · Read paper monitor files locally
+
+Accepted December 12, 2026 for #43. Keep BTC / 15 under `terminal/`. Its Express server binds to loopback for local collection, selects the active UTC window, and validates and normalizes the existing monitor envelopes. This avoids a second network service. The separate optional HTTPS proxy retains its original restrictions. Missing one-minute candles or trades remain unavailable. The terminal owns no strategy, execution, or paper state.
+
 ### ADR-009: KXBTC15M real-market validation provenance + floors
 
 - **Status:** Accepted

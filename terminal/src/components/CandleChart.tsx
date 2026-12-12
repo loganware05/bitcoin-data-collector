@@ -8,6 +8,7 @@ import {
   LineStyle,
   createChart,
   createSeriesMarkers,
+  type AutoscaleInfo,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -127,6 +128,8 @@ export function CandleChart({
   const [showWindowShade, setShowWindowShade] = useState(true);
   const [showTradeMarkers, setShowTradeMarkers] = useState(true);
   const [followLatest, setFollowLatest] = useState(true);
+  const followRef = useRef(followLatest);
+  followRef.current = followLatest;
   const [inspectedBar, setInspectedBar] = useState<InspectedBar | null>(null);
   const [overlayGeom, setOverlayGeom] = useState<OverlayGeometry>({
     width: 0,
@@ -312,6 +315,18 @@ export function CandleChart({
     const sampledLine = chart.addSeries(LineSeries, {
       color: '#60A5FA',
       lineWidth: 2,
+      lineVisible: false,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      autoscaleInfoProvider: (original: () => AutoscaleInfo | null) => {
+        const info = original();
+        const target = latestOverlayInputsRef.current.evaluated.raw?.target_price;
+        if (info?.priceRange && target != null) {
+          info.priceRange.minValue = Math.min(info.priceRange.minValue, target);
+          info.priceRange.maxValue = Math.max(info.priceRange.maxValue, target);
+        }
+        return info;
+      },
       pointMarkersVisible: true,
       pointMarkersRadius: 4,
       crosshairMarkerVisible: true,
@@ -355,6 +370,9 @@ export function CandleChart({
         const { width, height } = entry.contentRect;
         if (width > 0 && height > 0) {
           chart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+          if (followRef.current && latestOverlayInputsRef.current.candlesMode === 'sampled_decisions_only') {
+            chart.timeScale().fitContent();
+          }
           recomputeOverlay();
         }
       }
@@ -420,6 +438,8 @@ export function CandleChart({
     } else {
       candleSeries.applyOptions({ visible: false });
       volumeSeries.applyOptions({ visible: false });
+      candleSeries.setData([]);
+      volumeSeries.setData([]);
       sampledLine.applyOptions({ visible: true });
 
       const dedupPoints = new Map<number, number>();
@@ -430,7 +450,19 @@ export function CandleChart({
         .sort((a, b) => a[0] - b[0])
         .map(([time, value]) => ({ time: time as UTCTimestamp, value }));
 
-      sampledLine.setData(sortedPts);
+      const points: { time: UTCTimestamp; value?: number }[] = [];
+      for (const point of sortedPts) {
+        const previous = points.at(-1);
+        if (previous && point.time - previous.time > 30) {
+          // Whitespace preserves missing samples without inventing a price.
+          const blanks = Math.min(60, Math.floor((point.time - previous.time) / 15) - 1);
+          for (let i = 1; i <= blanks; i++) {
+            points.push({ time: (previous.time + 15 * i) as UTCTimestamp });
+          }
+        }
+        points.push(point);
+      }
+      sampledLine.setData(points);
       if (followLatest && sortedPts.length > 0) {
         chart.timeScale().fitContent();
       }
@@ -592,7 +624,7 @@ export function CandleChart({
 
   return (
     <section
-      aria-label="1-minute BTC candlestick chart"
+      aria-label={candlesMode === 'ohlcv' ? '1-minute BTC candlestick chart' : 'Sampled settlement reference'}
       className="h-full bg-[#111923] border border-[#1F2D3D] rounded flex flex-col overflow-hidden"
     >
       {/* Top Toolbar: OHLC Readout (distinguishing inspected history vs current) + Overlays + View */}
@@ -633,7 +665,7 @@ export function CandleChart({
           ) : (
             <span className="text-[#98A9BC]">
               {candlesMode === 'sampled_decisions_only'
-                ? 'Sampled settlement reference points (no OHLCV candles in import)'
+                ? 'Settlement reference · sampled'
                 : 'No 1m candles loaded'}
             </span>
           )}
@@ -641,6 +673,7 @@ export function CandleChart({
 
         {/* Overlay & View Controls */}
         <div className="flex items-center gap-1.5 flex-wrap">
+          {candlesMode === 'ohlcv' && <>
           <button
             type="button"
             onClick={() => setShowLevels((v) => !v)}
@@ -694,6 +727,7 @@ export function CandleChart({
           >
             Trades
           </button>
+          </>}
 
           <button
             type="button"
@@ -717,7 +751,7 @@ export function CandleChart({
           <button
             type="button"
             onClick={handleResetView}
-            title="Reset chart zoom to ~45 minutes"
+            title="Reset chart zoom"
             className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-sm bg-[#0B1016] text-[#98A9BC] hover:text-[#E8EEF5] border border-[#182330] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Scan className="w-3 h-3" aria-hidden="true" />
@@ -795,7 +829,9 @@ export function CandleChart({
         <div className="px-3 py-1.5 bg-[#16202C] border-b border-[#1F2D3D] flex items-center justify-between gap-2 text-[11.5px] text-[#CBD5E1]">
           <span>
             {chartNotice ??
-              'Decision-only local import: plotting sampled settlement reference points with gaps. No candles were fabricated.'}
+              (sampledDecisionPoints.length
+                ? sampledDecisionPoints.length + ' observations · Each dot is a recorded settlement reference.'
+                : 'Waiting for settlement reference observations.')}
           </span>
           {chartNotice && (
             <button
@@ -943,14 +979,14 @@ export function CandleChart({
           <span>
             <span className="text-[#3B82F6] font-mono-tabular">───</span> Settlement ref
           </span>
-          <span>
+          {candlesMode === 'ohlcv' && <span>
             Dynamic levels:{' '}
             <span className="text-[#98A9BC]">
               {levels.some((l) => l.origin === 'engine')
                 ? 'Engine-supplied'
                 : 'Chart-only 2-bar swing heuristic (drawn from confirmation onward; not fed into model)'}
             </span>
-          </span>
+          </span>}
         </div>
 
         <a

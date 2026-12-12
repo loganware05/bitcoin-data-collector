@@ -27,6 +27,7 @@ import { OPENING_CLOCK_MS, getDemoDataset, resolveDemoActiveReport } from '../pr
 import {
   computeBackoffMs,
   fetchBridgeStatus,
+  fetchLocalHistory,
   fetchRemoteCandles,
   fetchRemoteDecision,
   fetchRemoteHealth,
@@ -65,6 +66,7 @@ export function useTerminalStore() {
   const [replaySpeed, setReplaySpeed] = useState<1 | 5 | 15>(1);
 
   // Connected read-only mode state (isolated from Demo and Imported)
+  const [ready, setReady] = useState(false);
   const [bridgeStatus, setBridgeStatus] = useState<BridgeStatusResponse>({
     configured: false,
     enabled: false,
@@ -104,7 +106,10 @@ export function useTerminalStore() {
   useEffect(() => {
     const controller = new AbortController();
     fetchBridgeStatus(controller.signal).then((status) => {
+      if (controller.signal.aborted) return;
       setBridgeStatus(status);
+      if (status.localCollector || status.statusUnavailable) setDataMode('connected');
+      setReady(true);
     });
     return () => controller.abort();
   }, []);
@@ -147,10 +152,21 @@ export function useTerminalStore() {
     return () => window.clearInterval(id);
   }, [view, replayPlaying, replaySpeed, replayBounds.maxClockMs]);
 
+  useEffect(() => {
+    setChartNotice(null);
+    setChartFocus(null);
+  }, [view, dataMode]);
+
   // Connected mode live clock + read-only polling with exponential backoff
   const failureCountRef = useRef(0);
   useEffect(() => {
-    if (dataMode !== 'connected' || view !== 'terminal') return;
+    if (dataMode !== 'connected' || view !== 'terminal') {
+      setRemoteDecisions([]);
+      setRemoteDisconnected(true);
+      setRemoteLastError(null);
+      return;
+    }
+    setRemoteClockMs(Date.now());
 
     const clockInterval = window.setInterval(() => {
       setRemoteClockMs(Date.now());
@@ -165,9 +181,21 @@ export function useTerminalStore() {
     let cancelled = false;
     let timeoutId: number | null = null;
 
+    const controller = new AbortController();
     const pollOnce = async () => {
       if (cancelled) return;
-      const controller = new AbortController();
+      if (bridgeStatus.localCollector) {
+        const result = await fetchLocalHistory(AbortSignal.any([controller.signal, AbortSignal.timeout(30_000)]));
+        if (cancelled) return;
+        const rows = result.data?.decisions ?? [];
+        setRemoteClockMs(Date.now());
+        setRemoteDisconnected(!result.ok);
+        setRemoteLastError(result.error);
+        setRemoteDecisions(rows);
+        setRemoteReceivedUtc({ decision: result.ok ? new Date().toISOString() : null, candles: null, trades: null });
+        timeoutId = window.setTimeout(pollOnce, Math.max(5, settings.pollIntervalSeconds) * 1000);
+        return;
+      }
 
       const [decRes, candleRes, tradeRes] = await Promise.all([
         fetchRemoteDecision(controller.signal),
@@ -224,10 +252,11 @@ export function useTerminalStore() {
 
     return () => {
       cancelled = true;
+      controller.abort();
       window.clearInterval(clockInterval);
       if (timeoutId !== null) window.clearTimeout(timeoutId);
     };
-  }, [dataMode, view, bridgeStatus.enabled, bridgeStatus.reason, settings.pollIntervalSeconds]);
+  }, [dataMode, view, bridgeStatus.enabled, bridgeStatus.reason, bridgeStatus.localCollector, settings.pollIntervalSeconds]);
 
   // --- Unified Normalized Snapshot Derived From Active View & Mode ---
   const snapshot = useMemo(() => {
@@ -303,8 +332,12 @@ export function useTerminalStore() {
     // 2. TERMINAL VIEW — CONNECTED READ-ONLY MODE
     if (dataMode === 'connected') {
       const provenance: RecordProvenance = 'connected';
+      const local = bridgeStatus.localCollector;
+      const reports = local ? remoteDecisions.filter(row =>
+        Date.parse(row.timestamp) <= remoteClockMs && remoteClockMs < Date.parse(row.close_time_utc)
+      ) : remoteDecisions;
       const latestReport =
-        remoteDecisions.length > 0 ? remoteDecisions[remoteDecisions.length - 1] : null;
+        reports.length > 0 ? reports[reports.length - 1] : null;
       const evaluated = evaluateDecisionReport({
         report: latestReport,
         clockMs: remoteClockMs,
@@ -338,8 +371,17 @@ export function useTerminalStore() {
         connectionOnline: !remoteDisconnected && bridgeStatus.enabled,
       });
 
+      if (local) {
+        for (const feed of feeds) {
+          if (feed.feed === 'decision') continue;
+          feed.source = 'Unavailable';
+          feed.status = 'unavailable';
+          feed.detail = 'The local monitor does not publish this feed.';
+        }
+      }
+
       const decisionHistory = buildContractDecisionHistory({
-        reports: remoteDecisions,
+        reports,
         clockMs: remoteClockMs,
         provenance,
         settings,
@@ -347,7 +389,7 @@ export function useTerminalStore() {
 
       const performance = computeSessionPerformance({
         provenance,
-        decisions: remoteDecisions,
+        decisions: reports,
         outcomes: [],
         clockMs: remoteClockMs,
       });
@@ -359,16 +401,22 @@ export function useTerminalStore() {
         spotPrice: latestReport?.spot_price ?? null,
         spotSource: latestReport?.spot_source ?? 'Unavailable',
         candles: remoteCandles,
-        candlesMode: 'ohlcv' as const,
-        sampledDecisionPoints: [],
+        candlesMode: local ? 'sampled_decisions_only' as const : 'ohlcv' as const,
+        sampledDecisionPoints: local ? reports.flatMap(row => row.settlement_index === null ? [] : [{
+          time_sec: Math.floor(Date.parse(row.timestamp) / 1000),
+          value: row.settlement_index,
+          timestamp: row.timestamp,
+        }]) : [],
         trades: remoteTrades,
         levels,
         decisionHistory,
-        allVisibleDecisions: remoteDecisions,
+        allVisibleDecisions: reports,
         feeds,
-        healthSummary: summarizeConnectionHealth(feeds),
+        healthSummary: local && feeds[0].status === 'healthy'
+          ? { status: 'healthy' as const, label: 'Decision current' }
+          : summarizeConnectionHealth(feeds),
         performance,
-        sessionLabel: bridgeStatus.enabled
+        sessionLabel: local ? 'Local KXBTC15M monitor' : bridgeStatus.enabled
           ? `Connected Bridge (${bridgeStatus.configuredOriginHost})`
           : 'Connected Mode (Not Configured)',
       };
@@ -664,6 +712,7 @@ export function useTerminalStore() {
     clearImportedBundle,
     // Remote / Connected
     bridgeStatus,
+    ready,
     remoteLastError,
     // Snapshot
     snapshot,

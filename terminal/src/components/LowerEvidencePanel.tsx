@@ -56,7 +56,8 @@ export function LowerEvidencePanel({
   onUpdateTradeFilters,
   onLocateTimestamp,
 }: LowerEvidencePanelProps) {
-  const [activeTab, setActiveTab] = useState<LowerTab>('trades');
+  const noTape = feeds.some(feed => feed.feed === 'trades' && feed.status === 'unavailable');
+  const [activeTab, setActiveTab] = useState<LowerTab>(noTape ? 'decisions' : 'trades');
   const [tradeVenueView, setTradeVenueView] = useState<'kalshi' | 'btc_exchange'>('kalshi');
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
 
@@ -125,7 +126,10 @@ export function LowerEvidencePanel({
       </div>
 
       {/* TAB 1: LARGE TRADES */}
-      {activeTab === 'trades' && (
+      {activeTab === 'trades' && noTape && (
+        <div role="tabpanel" className="p-4 text-sm text-[#98A9BC]">Individual trades are unavailable from this source.</div>
+      )}
+      {activeTab === 'trades' && !noTape && (
         <div role="tabpanel" className="p-3 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             {/* Separate Kalshi Contract Tape vs BTC Exchange Spot Tape */}

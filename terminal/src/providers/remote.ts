@@ -53,6 +53,7 @@ export async function fetchBridgeStatus(signal?: AbortSignal): Promise<BridgeSta
   const res = await fetchBridgeJson<BridgeStatusResponse>('/api/bridge/status', signal);
   if (res.ok && res.data) return res.data;
   return {
+    statusUnavailable: true,
     configured: false,
     enabled: false,
     sharedPreviewBlocked: false,
@@ -111,4 +112,8 @@ export function computeBackoffMs(baseSeconds: number, consecutiveFailures: numbe
   if (consecutiveFailures <= 0) return baseMs;
   const multiplier = Math.min(8, Math.pow(2, consecutiveFailures));
   return Math.min(60_000, baseMs * multiplier);
+}
+
+export function fetchLocalHistory(signal: AbortSignal) {
+  return fetchBridgeJson<{ decisions: RawDecisionReport[] }>('/api/bridge/history', signal);
 }

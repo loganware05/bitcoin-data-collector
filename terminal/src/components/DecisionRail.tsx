@@ -72,7 +72,7 @@ export function DecisionRail({
                 bg: 'bg-[#16202C] border-[#2C3E52]',
                 text: 'text-[#E8EEF5]',
                 Icon: MinusCircle,
-                subtitle: 'Abstain · No positive net edge',
+                subtitle: 'Abstain · See engine reason',
               };
 
   const BannerIcon = bannerConfig.Icon;

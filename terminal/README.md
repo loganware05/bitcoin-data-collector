@@ -6,10 +6,23 @@ No order placement, wallet, deposit, broker action, autonomous trading agent, or
 
 ---
 
-## Local Commands
+## Local collector on this computer
+
+The UI comes from [BTC-15 at 5163bf8](https://github.com/loganware05/BTC-15/tree/5163bf8aeeb60a3930f8536a1664fb0e2db91c19). This checkout contains the full app and an additional local reader. Use Node 22.13 or newer. From the collector root, run `npm --prefix terminal ci` once, then `npm --prefix terminal run collector`. Open http://127.0.0.1:4315 and look for **Local monitor** and **PAPER ONLY**. Set `PORT` to change the port.
+
+The command builds the UI and starts a loopback-only Express server. The Python monitor runs separately. No server token or public service is needed. Keep the local server on a trusted machine and do not forward its port. Any local process able to connect can read the current paper data.
+
+- The server checks `live_outputs/kxbtc15m` under both `BTC_KALSHI_REMOTE_ROOT` (default `/Volumes/Verdant_AI/btc_kalshi`) and `BTC_KALSHI_LOCAL_ROOT` (default `~/.local/share/verdant-btc-kalshi`). To read one directory instead, set `KXBTC15M_OUTPUT_DIR` to the absolute directory containing the tick files. A manual monitor launched from the repository with default arguments writes to `$PWD/live_outputs/kxbtc15m`.
+- The initial scan can take several seconds on an external drive. The server caches immutable reports, checks new filename timestamps with a 15-second overlap and resets on remount. Restart the terminal after manually backfilling older files. The reader accepts regular `kxbtc15m_tick_YYYYMMDDTHHMMSSZ.json` files up to 128 KiB with explicit paper flags. It ignores depth sidecars and never writes into the input directories.
+- The UI polls every ten seconds by default. Source age is measured from the report timestamp. A missing, expired or conflicting report suppresses the active call. Check drive availability, the selected directory, UTC clock and monitor process if waiting persists. A stale report remains visible for audit. Shared preview mode blocks the local reader.
+- Dots are measured settlement references. The monitor does not provide spot candles at one-minute resolution or individual trade prints. These panels show unavailable. Fifteen-minute snapshot bars and quote changes cannot replace those feeds.
+- Local GET routes under `/api/bridge` are `/status`, `/history` (up to 200 decisions in the current window), `/decision/latest` and `/health`. No query parameters are accepted. The browser receives normalized report fields. File paths and raw upstream warnings stay server-side.
+- In Replay, select up to 200 JSON ticks together (5 MiB total), a single JSONL file, or a terminal export. Imported data is marked unverified. No file is uploaded. Store exported evidence privately.
+
+## Development commands inside terminal/
 
 ```bash
-npm install
+npm ci
 npm run dev      # Starts Express + Vite dev server on http://localhost:3000
 npm run lint     # Runs TypeScript type checking (tsc --noEmit)
 npm run build    # Builds production frontend bundle into dist/
@@ -20,7 +33,7 @@ npm test         # Runs node:test automated test suite via tsx
 
 ## Modes & Credentials
 
-1. **Demo Mode (Default — Zero Credentials Required)**
+1. **Demo Mode (default for npm run dev)**
    - Uses a deterministic seeded PRNG (`mulberry32`) and a simulated clock starting at the canonical fixture (`2026-12-09T14:08:18Z`, `KXBTC15M-DEMO-001`, `06:42` remaining, `+$52.18` distance driven by settlement reference, `61%` model UP vs `58%` YES midpoint, `+3 pp`, `0¢` YES net edge, `NO TRADE`).
    - Includes 45 minutes of warm-up 1m OHLCV candles, 3 consecutive 15-minute windows (`DEMO-001`, `DEMO-002`, `DEMO-003`), plus an unpopulated 4th window to verify `"Awaiting next market."` rollover behavior.
    - Named scenarios: `NO TRADE (Fixture)`, `Illustrative YES`, `Illustrative NO`, `Stale feed`, `Missing ref`, and `Rollover`.
@@ -33,22 +46,22 @@ npm test         # Runs node:test automated test suite via tsx
    - Never fabricates candles or trades if an import contains only decision reports (plots sampled settlement reference points with gaps and labels them explicitly).
    - Enforces **zero look-ahead**: candles, decisions, trades, 2-bar confirmed dynamic levels, and outcomes are strictly sliced at `t <= replayClockMs`.
 
-3. **Connected Read-Only Mode (Optional — Disabled by Default)**
+3. **Remote HTTPS bridge (optional)**
    - Configured strictly via server-only environment variables / AI Studio Secrets (never exposed to browser bundles or logs).
 
 ### Server-Only Environment Variables
 
 | Variable | Required | Description |
 | :--- | :--- | :--- |
-| `BTC_BRIDGE_URL` | For Connected mode | Trusted public `https://` origin of your external FastAPI read-only bridge (e.g. `https://btc15-bridge.example.com`). HTTP, `localhost`, loopback, link-local, metadata, and private RFC1918 hosts are blocked. |
+| `BTC_BRIDGE_URL` | For remote mode | Trusted public `https://` origin of your external FastAPI read-only bridge (e.g. `https://btc15-bridge.example.com`). HTTP, `localhost`, loopback, link-local, metadata, and private RFC1918 hosts are blocked. |
 | `BTC_BRIDGE_TOKEN` | Optional | Server-side `Bearer` token forwarded only in upstream `Authorization` headers. Redacted from all client errors and logs. |
 | `BTC_BRIDGE_ENABLE_SHARED_PREVIEW` | Optional (`false` default) | Must be explicitly set to `"true"` only if shared preview access is protected. Connected mode stays disabled in unprotected shared previews. |
 
 ---
 
-## Proposed External FastAPI Bridge Contract (New Integration Requirement)
+## Optional remote bridge contract
 
-> **Note:** The existing Python monitor writes local reports and does not currently expose HTTP. Connecting live data requires deploying a separate read-only FastAPI bridge reachable over public HTTPS.
+The following contract applies only to an independently hosted remote bridge. The local collector command uses its own file reader and ignores the remote URL and token.
 
 All browser requests hit the same-origin Node.js proxy (`/api/bridge/*`), which permits **only GET requests** to these four fixed paths with validated query parameters, `redirect: "error"`, 5s timeout, 2 MB payload cap, per-IP rate limiting, and redacted errors:
 
@@ -150,27 +163,3 @@ Query params: optional `ticker` (`^[A-Z0-9-]{3,48}$`), optional integer `limit` 
   - **1m Candles:** 120s default freshness limit.
   - **Trade tape:** 300s quiet window; an inactive tape alone is marked `Quiet (OK)` and never treated as a dead connection.
 - **Window Evidence Export (`btc15.window_export.v1`):** Click **Export** in the Decision Rail, Evidence Modal, or Replay bar. The exported JSON contains provenance, active UTC clock, raw engine report, displayed recommendation, suppression reasons, eligibility metadata, and strictly non-look-ahead window candles/trades — with `credentials_included: false`. Re-importing an exported file in Replay reproduces the snapshot isolated from Demo data.
-
----
-
-## NorthStar Handoff
-
-### Reference Repository Inspection
-- `https://github.com/loganware05/bitcoin-data-collector` (commit `a9ce830ddb12d4d8a58c9ddae3254d4110d5ec18`) was not publicly accessible in full text from this sandbox; implementation proceeded strictly from the embedded data contract, fixture JSON, and December 9, 2026 forward packet specifications. No changes were made to the Python repository.
-
-### Completed Features
-- Single normalized state store and unified clock across all panels (`src/state/useTerminalStore.ts`).
-- Modular pure domain layer (`clock`, `decision`, `format`, `levels`, `trades`, `performance`, `evidence`) decoupled from React UI.
-- TradingView Lightweight Charts v5 interactive 1m candlestick + volume chart with synced active 15m window shading, 15m vertical dividers, amber dashed target price tag, blue settlement reference line, zero-look-ahead 2-bar swing levels (or engine levels when supplied), crosshair historical bar distinction, and sampled-points fallback for decision-only imports.
-- Honest decision rail explaining model-vs-midpoint gap (`+3 pp`) vs zero after-fee net edge (`0¢`), crossed-quote rejection, stale suppression, atomic window rollover, and `"Exit model unavailable."` paper plan honesty.
-- Lower evidence workspace with Large trades (Kalshi vs BTC spot separated, premium vs max payout), per-contract deduplicated Decisions log, isolated Paper results + Dec 9, 2026 historical benchmark, and per-feed Feed health.
-- Replay view with `1×`/`5×`/`15×` playback, step, scrub, window picker, jump-to-decision, local JSON/JSONL/bundle import with rejected-row diagnostics, downloadable example bundle, and `btc15.window_export.v1` export.
-- Hardened Node.js Express same-origin read-only proxy (`server/readOnlyProxy.ts`) disabled by default without secrets and blocked in unprotected shared previews.
-
-### Tested Behaviors
-- 15 automated unit tests (`npm test`) covering fixture math, null vs zero formatting, crossed quotes, stale feed suppression, inactive tape non-fatal status, ticker mismatch, `approved_for_execution=true` rejection, eligibility rules, countdown clamping & atomic rollover, zero-look-ahead replay and 2-bar level confirmation, malformed imports, export->reimport roundtrip, trade deduplication/premium math, disconnected mode suppression, and proxy SSRF/origin/query/rate-limit security.
-- Live headless Chromium browser verification at desktop (`1440×900`, `1280×800`) and phone (`390×844`) viewports verifying the full walkthrough.
-
-### Assumptions & Remaining Bridge Work
-- **External FastAPI Bridge:** Still needs to be implemented and hosted behind a public HTTPS endpoint reading the Python monitor's output files/state and serving the four read-only `/v1/*` GET endpoints documented above.
-- **Live Source Verification:** Live Kalshi/CF Benchmarks feed latency, quote depth, and exchange-origin timestamp accuracy cannot be verified until the external bridge is connected via `BTC_BRIDGE_URL`.

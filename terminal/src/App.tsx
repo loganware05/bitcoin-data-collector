@@ -1,5 +1,5 @@
 import { Lock, Settings } from 'lucide-react';
-import { CandleChart } from './components/CandleChart';
+import { lazy, Suspense } from 'react';
 import { DecisionRail } from './components/DecisionRail';
 import { EvidenceModal } from './components/EvidenceModal';
 import { Header } from './components/Header';
@@ -9,9 +9,13 @@ import { ReplayBar } from './components/ReplayBar';
 import { SettingsModal } from './components/SettingsModal';
 import { useTerminalStore } from './state/useTerminalStore';
 
+const CandleChart = lazy(async () => ({ default: (await import('./components/CandleChart')).CandleChart }));
+
 export default function App() {
   const store = useTerminalStore();
   const { snapshot } = store;
+  if (!store.ready) return <main role="status" className="p-5">Checking data source…</main>;
+  const local = store.bridgeStatus.localCollector && snapshot.provenance === 'connected';
 
   return (
     <div className="min-h-screen bg-[#0B1016] text-[#E8EEF5] flex flex-col">
@@ -58,6 +62,19 @@ export default function App() {
         </div>
       )}
 
+      {local && (
+        <div role="status" className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-xs bg-[#111923] border-b border-[#1F2D3D]">
+          <strong className="text-[#93C5FD]">Local monitor</strong>
+          <span className={store.remoteLastError ? 'text-[#FDE68A]' : 'text-[#CBD5E1]'}>
+            {store.remoteLastError ?? (snapshot.evaluated.raw
+              ? 'Report at ' + new Date(snapshot.evaluated.raw.timestamp).toISOString().slice(11, 19) + ' UTC'
+              : 'Loading the current window…')}
+            <span className="md:hidden"> · {snapshot.healthSummary.label}</span>
+          </span>
+          <span className="sm:ml-auto text-[#98A9BC]">1m candles and trade tape unavailable</span>
+        </div>
+      )}
+
       {/* Replay & Local Import Controls Bar */}
       {store.view === 'replay' && (
         <ReplayBar
@@ -100,26 +117,29 @@ export default function App() {
       <main className="flex-1 p-3 sm:p-3.5 space-y-3 max-w-[1680px] w-full mx-auto">
         <div className="grid grid-cols-1 min-[900px]:grid-cols-12 gap-3 items-stretch">
           <div className="min-[900px]:col-span-8 xl:col-span-8 flex flex-col">
-            <CandleChart
-              candles={snapshot.candles}
-              candlesMode={snapshot.candlesMode}
-              sampledDecisionPoints={snapshot.sampledDecisionPoints}
-              evaluated={snapshot.evaluated}
-              levels={snapshot.levels}
-              trades={snapshot.trades}
-              clockMs={snapshot.clockMs}
-              provenance={snapshot.provenance}
-              showDemoControls={store.view === 'terminal' && store.dataMode === 'demo'}
-              demoScenario={store.demoScenario}
-              demoPlaying={store.demoPlaying}
-              onToggleDemoPlay={() => store.setDemoPlaying((p) => !p)}
-              onRestartDemo={store.restartDemo}
-              onStepDemoSeconds={store.stepDemoSeconds}
-              onSelectDemoScenario={store.selectDemoScenario}
-              chartFocus={store.chartFocus}
-              chartNotice={store.chartNotice}
-              onClearNotice={() => store.setChartNotice(null)}
-            />
+            <Suspense fallback={<div role="status" className="p-4">Loading chart…</div>}>
+              <CandleChart
+                key={store.view + snapshot.provenance}
+                candles={snapshot.candles}
+                candlesMode={snapshot.candlesMode}
+                sampledDecisionPoints={snapshot.sampledDecisionPoints}
+                evaluated={snapshot.evaluated}
+                levels={snapshot.levels}
+                trades={snapshot.trades}
+                clockMs={snapshot.clockMs}
+                provenance={snapshot.provenance}
+                showDemoControls={store.view === 'terminal' && store.dataMode === 'demo'}
+                demoScenario={store.demoScenario}
+                demoPlaying={store.demoPlaying}
+                onToggleDemoPlay={() => store.setDemoPlaying((p) => !p)}
+                onRestartDemo={store.restartDemo}
+                onStepDemoSeconds={store.stepDemoSeconds}
+                onSelectDemoScenario={store.selectDemoScenario}
+                chartFocus={store.chartFocus}
+                chartNotice={store.chartNotice}
+                onClearNotice={() => store.setChartNotice(null)}
+              />
+            </Suspense>
           </div>
 
           <div className="min-[900px]:col-span-4 xl:col-span-4 flex flex-col">
@@ -136,6 +156,7 @@ export default function App() {
 
         {/* Lower Evidence, Trades, Paper Results & Feed Health Panel */}
         <LowerEvidencePanel
+          key={store.view + snapshot.provenance}
           trades={snapshot.trades}
           activeTicker={snapshot.evaluated.raw?.contract_ticker ?? null}
           decisionHistory={snapshot.decisionHistory}

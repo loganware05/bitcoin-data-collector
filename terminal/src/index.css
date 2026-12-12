@@ -65,3 +65,6 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334861;
 }
+
+/* Preserve contrast for secondary labels on the darkest panels. */
+.text-\[\#6C7F94\] { color: #91a4ba; }
