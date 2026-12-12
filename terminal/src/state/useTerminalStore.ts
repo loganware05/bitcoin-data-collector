@@ -1,3 +1,4 @@
+import { useLocalMarket } from './useLocalMarket';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DEFAULT_SETTINGS,
@@ -258,6 +259,12 @@ export function useTerminalStore() {
     };
   }, [dataMode, view, bridgeStatus.enabled, bridgeStatus.reason, bridgeStatus.localCollector, settings.pollIntervalSeconds]);
 
+  const active = remoteDecisions.at(-1);
+  const marketTicker = view === 'terminal' && dataMode === 'connected' && bridgeStatus.marketFeeds &&
+    active && Date.parse(active.close_time_utc) > remoteClockMs ? active.contract_ticker : null;
+  const { market, marketFailed } = useLocalMarket(marketTicker, remoteClockMs);
+  const [showSettlement, setShowSettlement] = useState(false);
+
   // --- Unified Normalized Snapshot Derived From Active View & Mode ---
   const snapshot = useMemo(() => {
     // 1. REPLAY VIEW
@@ -346,9 +353,14 @@ export function useTerminalStore() {
         disconnected: remoteDisconnected,
       });
 
-      const lastCandle = remoteCandles[remoteCandles.length - 1];
+      const candles = local ? market?.candles ?? [] : remoteCandles;
+      const trades = local ? deduplicateTrades([...(market?.contracts ?? []), ...(market?.spot ?? [])]) : remoteTrades;
+      const spot = market?.spot?.[0];
+      const spotFresh = spot && remoteClockMs - Date.parse(spot.timestamp) <= 30_000;
+      const received = market ? new Date(market.receivedAt).toISOString() : null;
+      const lastCandle = candles[candles.length - 1];
       const levels = computeDynamicLevels({
-        candles: remoteCandles,
+        candles,
         clockMs: remoteClockMs,
         engineLevels: latestReport?.engine_levels,
       });
@@ -360,26 +372,27 @@ export function useTerminalStore() {
         decisionReceivedUtc: remoteReceivedUtc.decision,
         decisionSource: latestReport?.settlement_index_source ?? 'bridge',
         decisionDisconnected: remoteDisconnected,
-        candleTimestampUtc: lastCandle?.time_utc ?? null,
-        candleReceivedUtc: remoteReceivedUtc.candles,
-        candleSource: lastCandle?.source ?? 'bridge',
-        candleMissing: remoteCandles.length === 0 || remoteFeedErrors.candles,
-        tradeTimestampUtc: remoteTrades[0]?.timestamp ?? null,
-        tradeReceivedUtc: remoteReceivedUtc.trades,
-        tradeSource: remoteTrades[0]?.source ?? 'bridge',
+        candleTimestampUtc: local && lastCandle ? new Date((lastCandle.time_sec + 60) * 1000).toISOString() : lastCandle?.time_utc ?? null,
+        candleReceivedUtc: received ?? remoteReceivedUtc.candles,
+        candleSource: lastCandle?.source ?? (local ? 'Unavailable' : 'bridge'),
+        candleMissing: candles.length === 0 || remoteFeedErrors.candles,
+        tradeTimestampUtc: trades[0]?.timestamp ?? null,
+        tradeReceivedUtc: received ?? remoteReceivedUtc.trades,
+        tradeSource: local ? 'Kalshi / Coinbase' : trades[0]?.source ?? 'bridge',
         tradeFeedError: remoteFeedErrors.trades,
         connectionOnline: !remoteDisconnected && bridgeStatus.enabled,
       });
 
       if (local) {
-        for (const feed of feeds) {
-          if (feed.feed === 'decision') continue;
-          feed.source = 'Unavailable';
-          feed.status = 'unavailable';
-          feed.detail = 'The local monitor does not publish this feed.';
+        const tape = feeds.find(feed => feed.feed === 'trades')!;
+        if (!market?.contracts || !market.spot) {
+          tape.status = market?.contracts || market?.spot ? 'degraded' : 'unavailable';
+          tape.detail = !market ? 'No current market snapshot.' :
+            [!market.contracts && 'Kalshi', !market.spot && 'Coinbase'].filter(Boolean).join(' and ') + ' tape unavailable.';
         }
       }
 
+      const sampled = local && (showSettlement || !candles.length || feeds.find(f => f.feed === 'candles')?.status === 'stale');
       const decisionHistory = buildContractDecisionHistory({
         reports,
         clockMs: remoteClockMs,
@@ -398,17 +411,17 @@ export function useTerminalStore() {
         provenance,
         clockMs: remoteClockMs,
         evaluated,
-        spotPrice: latestReport?.spot_price ?? null,
-        spotSource: latestReport?.spot_source ?? 'Unavailable',
-        candles: remoteCandles,
-        candlesMode: local ? 'sampled_decisions_only' as const : 'ohlcv' as const,
+        spotPrice: spotFresh ? spot.price : latestReport?.spot_price ?? null,
+        spotSource: spotFresh ? 'Coinbase' : latestReport?.spot_source ?? 'Unavailable',
+        candles,
+        candlesMode: sampled ? 'sampled_decisions_only' as const : 'ohlcv' as const,
         sampledDecisionPoints: local ? reports.flatMap(row => row.settlement_index === null ? [] : [{
           time_sec: Math.floor(Date.parse(row.timestamp) / 1000),
           value: row.settlement_index,
           timestamp: row.timestamp,
         }]) : [],
-        trades: remoteTrades,
-        levels,
+        trades,
+        levels: sampled ? [] : levels,
         decisionHistory,
         allVisibleDecisions: reports,
         feeds,
@@ -510,6 +523,8 @@ export function useTerminalStore() {
     replayClockMs,
     settings,
     remoteDecisions,
+    market,
+    showSettlement,
     remoteCandles,
     remoteTrades,
     remoteClockMs,
@@ -710,6 +725,9 @@ export function useTerminalStore() {
     jumpReplayToNextDecision,
     importLocalFile,
     clearImportedBundle,
+    market,
+    marketFailed,
+    setShowSettlement,
     // Remote / Connected
     bridgeStatus,
     ready,

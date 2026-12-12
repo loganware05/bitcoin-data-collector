@@ -88,7 +88,7 @@ export function getBundleTimeBounds(bundle: ReplayBundle): { minClockMs: number;
 
 /**
  * Strictly slices a ReplayBundle at clockMs with ZERO look-ahead:
- * - Only candles with time_sec <= floor(clockMs / 1000)
+ * - Only completed candles, including the full closing minute
  * - Only decisions with timestamp <= clockMs
  * - Active report must belong to the active window [open, close) containing clockMs (atomic rollover)
  * - Only trades with time_sec <= floor(clockMs / 1000)
@@ -100,7 +100,7 @@ export function sliceBundleAtClock(bundle: ReplayBundle, clockMs: number): Repla
   const { minClockMs, maxClockMs } = getBundleTimeBounds(bundle);
 
   const visibleCandles = bundle.candles
-    .filter((c) => c.time_sec <= clockSec)
+    .filter((c) => c.time_sec + 60 <= clockSec)
     .sort((a, b) => a.time_sec - b.time_sec);
 
   const visibleDecisions = bundle.decisions
@@ -124,8 +124,8 @@ export function sliceBundleAtClock(bundle: ReplayBundle, clockMs: number): Repla
       : null;
 
   const visibleTrades = bundle.trades
-    .filter((t) => t.time_sec <= clockSec)
-    .sort((a, b) => b.time_sec - a.time_sec);
+    .filter((t) => Date.parse(t.timestamp) <= clockMs)
+    .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
 
   const visibleLevels = computeDynamicLevels({
     candles: visibleCandles,

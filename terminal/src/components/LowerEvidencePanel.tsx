@@ -322,7 +322,7 @@ export function LowerEvidencePanel({
                             {formatUsd(t.price)}
                           </td>
                           <td className="px-2.5 py-2 text-right text-[#E8EEF5]">
-                            {t.quantity.toFixed(2)}
+                            {t.quantity.toFixed(8)}
                           </td>
                           <td className="px-2.5 py-2 text-right text-[#E8EEF5]">
                             {formatUsd(t.premiumUsd)}

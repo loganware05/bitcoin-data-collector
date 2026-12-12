@@ -13,9 +13,9 @@ npm --prefix terminal ci
 npm --prefix terminal run collector
 ```
 
-Open [BTC / 15 on this computer](http://127.0.0.1:4315). Connected mode reads the current contract from disk. It shows recorded settlement samples, model probabilities, bid/ask quotes, costs and the engine's paper decision. Demo and file Replay also work offline. Press Ctrl+C to stop the terminal independently of the monitor.
+Open [BTC / 15 on this computer](http://127.0.0.1:4315). Connected mode reads the current contract from disk. It shows recorded settlement samples, model probabilities, bid/ask quotes, costs and the engine's paper decision. While a contract is active, the server also reads public Coinbase BTC-USD minute candles and trades, Kalshi trades and bid depth. To keep Connected mode entirely local, run `BTC15_OFFLINE=1 npm --prefix terminal run collector`. Demo and file Replay also work offline. Press Ctrl+C to stop the terminal independently of the monitor.
 
-See [setup, data sources and troubleshooting](terminal/README.md) and the [desktop](docs/evidence/btc15-terminal/connected.png) and [mobile](docs/evidence/btc15-terminal/mobile.png) fixture screenshots.
+See [setup, data sources and troubleshooting](terminal/README.md) and the [desktop](docs/evidence/btc15-market-feeds/connected.png) and [mobile](docs/evidence/btc15-market-feeds/mobile.png) fixture screenshots.
 
 ### Agent skill on Agensi
 

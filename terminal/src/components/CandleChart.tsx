@@ -123,10 +123,10 @@ export function CandleChart({
   const targetPriceLineRef = useRef<IPriceLine | null>(null);
   const refPriceLineRef = useRef<IPriceLine | null>(null);
 
-  const [showLevels, setShowLevels] = useState(true);
+  const [showLevels, setShowLevels] = useState(provenance !== 'connected');
   const [showVolume, setShowVolume] = useState(true);
   const [showWindowShade, setShowWindowShade] = useState(true);
-  const [showTradeMarkers, setShowTradeMarkers] = useState(true);
+  const [showTradeMarkers, setShowTradeMarkers] = useState(provenance !== 'connected');
   const [followLatest, setFollowLatest] = useState(true);
   const followRef = useRef(followLatest);
   followRef.current = followLatest;
@@ -551,16 +551,24 @@ export function CandleChart({
       .filter((t) => (!activeTicker ? true : t.contract_ticker === activeTicker))
       .sort((a, b) => a.time_sec - b.time_sec);
 
-    const markers: SeriesMarker<Time>[] = [];
+    // Bound marker density to one total per taker side per completed minute.
+    const totals = new Map<string, { time: number; side: string; size: number }>();
     for (const t of kalshiTrades) {
       const snappedBar = Math.floor(t.time_sec / 60) * 60;
       if (!candleSet.has(snappedBar)) continue;
+      const key = snappedBar + ':' + t.side;
+      const total = totals.get(key) ?? { time: snappedBar, side: t.side, size: 0 };
+      total.size += t.quantity;
+      totals.set(key, total);
+    }
+    const markers: SeriesMarker<Time>[] = [];
+    for (const t of totals.values()) {
       markers.push({
-        time: snappedBar as UTCTimestamp,
+        time: t.time as UTCTimestamp,
         position: t.side === 'NO' ? 'aboveBar' : 'belowBar',
         color: t.side === 'YES' ? '#14B8A6' : t.side === 'NO' ? '#F06464' : '#98A9BC',
         shape: t.side === 'YES' ? 'arrowUp' : t.side === 'NO' ? 'arrowDown' : 'circle',
-        text: `${t.side === 'YES' ? 'Y' : t.side === 'NO' ? 'N' : '?'} ${t.quantity}`,
+        text: `${t.side === 'YES' ? 'Y' : t.side === 'NO' ? 'N' : '?'} ${Number(t.size.toFixed(2))}`,
       });
     }
 

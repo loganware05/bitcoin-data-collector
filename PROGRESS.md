@@ -1,5 +1,12 @@
 # Progress
 
+## December 12 · Market feeds for #45
+
+BTC / 15 now overlays the paper context on completed BTC-USD candles and shows a public trade tape and Kalshi bid depth. The local monitor remains the only decision source. The terminal samples public endpoints while connected. The earlier coverage trial remains closed and live execution remains denied.
+
+[Evidence and rollback](docs/evidence/btc15-market-feeds/README.md)
+
+
 ## December 12 · BTC / 15 integration for #43
 
 The terminal reads current KXBTC15M paper decisions from the existing monitor, charts recorded settlement samples, and imports monitor ticks or exports in Replay. The collector keeps running independently. The local adapter has no trade prints or one-minute candles. Live execution remains denied.
