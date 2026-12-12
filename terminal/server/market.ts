@@ -3,7 +3,7 @@ import { deduplicateTrades } from '../src/domain/trades.ts';
 import { readBoundedText } from './readOnlyProxy.ts';
 
 const COINBASE = 'https://api.exchange.coinbase.com/products/BTC-USD';
-const KALSHI = 'https://external-api.kalshi.com/trade-api/v2/markets';
+export const KALSHI = 'https://external-api.kalshi.com/trade-api/v2/markets';
 
 function decimal(value: unknown): number {
   if (typeof value === 'string' && /^\d+(\.\d+)?$/.test(value)) value = Number(value);
@@ -88,21 +88,23 @@ function cached<T>(clock: () => number, life: number) {
   };
 }
 
+export async function publicJson(url: string, request = fetch): Promise<unknown> {
+  const response = await request(url, { method: 'GET', redirect: 'error',
+    signal: AbortSignal.timeout(4000), headers: { Accept: 'application/json' } });
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error('Market data unavailable');
+  }
+  return JSON.parse(await readBoundedText(response, 512 * 1024));
+}
+
 export function createMarketReader(clock = Date.now, request = fetch) {
   const candles = cached<Candle[]>(clock, 20_000);
   const book = cached<ContractBook>(clock, 5_000);
   const spot = cached<TradeRecord[]>(clock, 5_000);
   const contracts = cached<TradeRecord[]>(clock, 5_000);
 
-  async function get(url: string): Promise<unknown> {
-    const response = await request(url, { method: 'GET', redirect: 'error',
-      signal: AbortSignal.timeout(4000), headers: { Accept: 'application/json' } });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error('Market data unavailable');
-    }
-    return JSON.parse(await readBoundedText(response, 512 * 1024));
-  }
+  const get = (url: string) => publicJson(url, request);
 
   return async (market: RawDecisionReport): Promise<MarketSnapshot | null> => {
     const ticker = market.contract_ticker;

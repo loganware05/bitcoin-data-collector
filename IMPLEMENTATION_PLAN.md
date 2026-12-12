@@ -1,14 +1,12 @@
-# BTC / 15 historical depth and paper results
+# BTC / 15 automated paper tracking
 
-Approved by the Captain in chat on December 12, 2026. Plan ID `btc15-depth-replay`. Base `cursor/kalshi-live-decision-system` at ac7d6d1. Use a dedicated issue, rollback tag and feature worktree.
+Captain approved the automation and settlement milestone in chat on December 12, 2026. Plan ID `btc15-paper-tracker`. Base a11f307 on `cursor/kalshi-live-decision-system`. Create a dedicated issue, branch, rollback checkpoint and worktree.
 
-1. Read completed local depth_v1 windows through the loopback collector. Validate timing, filename, ticker and matching monitor report. Bound reads, reject conflicts, keep one-sided samples and leave missing data blank. Preserve offline use.
-2. Offer a Replay archive selector, clock-aware ladder and accessible YES/NO bid heatmap. Include current-session depth in Connected and support clock-limited exports and imports.
-3. Add closed paper result history, cumulative P&L, drawdown, wins, losses, flat results and averages. Separate sources. Never infer results from quotes or reconstruct benchmark trades.
-4. Validate normalization, malformed and future data, state separation, API restrictions, desktop and mobile interactions and screenshots. Run TypeScript, terminal tests, npm audit, production build, collector regression tests and local smoke checks. Review security, accessibility and rollback. Update docs and prepare a PR.
+1. Track forward only while the local collector server runs. Use existing KXBTC15M v1 candidate thresholds and the terminal’s paper eligibility checks. Simulate up to five contracts once per window against a fresh opposing bid, bounded by displayed size and decision ask. Record explicit no-fill, partial, open and closed states. Use reported fees and v1 slippage. Never treat a call or mark as realized P&L.
+2. Keep a private SQLite ledger outside the repo. Enforce uniqueness, atomic updates, restart recovery and exposure limits. Recheck pending positions against final public Kalshi outcomes after close with bounded GET requests, identity and time checks, and retries. No credentials, trading endpoints, backfills, clock changes or scheduled jobs. Preserve offline mode, custom data isolation and the original daily strategy.
+3. Show tracker status, positions, costs, settlement and net history in Connected Paper results. Isolate Demo, Replay and the historical benchmark. Keep GET requests read-only. Document data, limitations and rollback.
+4. Test both sides, partial and missing liquidity, duplicate and stale ticks, conflicts, restart, finality, pricing, delayed settlements and outages. Run type checks, unit and integration suites, production build, audit, desktop and mobile browser validation, screenshots and loopback smoke checks. Review security, accessibility and rollback. Prepare a PR.
 
-NorthStar capability planning covers the existing React, TypeScript and Node implementation, testing and review. The First Mate performs the work. Allow eight iterations, six active hours and no paid purchases. Track in `.agent/budgets/btc15-depth-replay.md` and stop at any limit with a report under `.agent/evidence/btc15-depth-replay/`.
+NorthStar planning covers implementation, testing, review and evidence. The First Mate performs the work. Track 8 iterations, 360 active minutes and no paid purchases in `.agent/budgets/btc15-paper-tracker.md`. Record validation failures. Stop at any limit and write a report under `.agent/evidence/btc15-paper-tracker/`.
 
-Keep the collector schedule, data, trials, strategies and execution gates unchanged. No credentials, live orders or external deployment. Stop the local terminal and revert this PR or restart from rollback/pre-btc15-depth-replay to restore #46.
-
-Planning correction. The prior milestone’s two-failure limit was copied into this draft after the Captain approved the scope. It was not part of that approval. Log each failed check and retain the iteration, time and cost limits.
+Disable tracking with BTC15_PAPER_TRACKER=0 or restore rollback/pre-btc15-paper-tracker. Stop the server before switching versions. Preserve the separate ledger. No migration of monitor or execution-gate state.

@@ -12,6 +12,14 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-013 · Forward paper positions and public settlement
+
+December 12, 2026 · #49
+
+Track qualifying fresh monitor signals while the loopback server runs. Reuse the KXBTC15M candidate thresholds and record at most one depth-constrained attempt per ticker and closing window. The new simulation uses the actual opposing bid, whole displayed quantity up to five, reported fees and modeled slippage. Results are independent of the daily simulator and its mark-to-mid figures.
+
+Persist entries and settlement confirmations in a private SQLite ledger. The local labels were stale during review. Resolve only with matching finalized public markets, and retry missing evidence. Keep the public API read-only and isolate the browser’s Demo and Replay data. Disabling the worker leaves previously recorded history intact.
+
 ### ADR-012 · Local depth and paper evidence
 
 December 12, 2026 · #47

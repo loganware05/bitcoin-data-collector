@@ -1,3 +1,4 @@
+import { usePaper } from './state/usePaper';
 import { ArchivePicker } from './components/ArchivePicker';
 import { LiquidityMap } from './components/LiquidityMap';
 import { DepthPanel, MarketPanels } from './components/MarketPanels';
@@ -17,9 +18,10 @@ const CandleChart = lazy(async () => ({ default: (await import('./components/Can
 export default function App() {
   const store = useTerminalStore();
   const { snapshot } = store;
-  if (!store.ready) return <main role="status" className="p-5">Checking data source…</main>;
   const local = store.bridgeStatus.localCollector && snapshot.provenance === 'connected';
 
+  const { paper, paperStatus } = usePaper(Boolean(local && store.bridgeStatus.allowedEndpoints.includes('/paper')));
+  if (!store.ready) return <main role="status" className="p-5">Checking data source…</main>;
   const publicData = local && store.bridgeStatus.marketFeeds;
   const sampled = snapshot.candlesMode === 'sampled_decisions_only';
   const candleState = snapshot.feeds.find(feed => feed.feed === 'candles')?.status;
@@ -77,6 +79,7 @@ export default function App() {
               : 'Loading the current window…')}
             <span className="md:hidden"> · {snapshot.healthSummary.label}</span>
           </span>
+          <span className="text-[#ADC0D5]">Paper · {paperStatus}</span>
           {publicData ? (
             <div className="sm:ml-auto flex flex-wrap items-center gap-1">
               {candleState !== 'healthy' && (
@@ -192,7 +195,10 @@ export default function App() {
           trades={snapshot.trades}
           activeTicker={snapshot.evaluated.raw?.contract_ticker ?? null}
           decisionHistory={snapshot.decisionHistory}
-          performance={snapshot.performance}
+          performance={paper?.performance ?? snapshot.performance}
+          paper={paper}
+          paperStatus={local ? paperStatus : undefined}
+          clockMs={snapshot.clockMs}
           feeds={snapshot.feeds}
           provenance={snapshot.provenance}
           settings={store.settings}

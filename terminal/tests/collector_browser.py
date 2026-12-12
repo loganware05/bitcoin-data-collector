@@ -155,7 +155,28 @@ def exercise(base, temp, ticks, evidence, public):
             assert data['window_candles'][-1]['time_sec'] == NOW // 1000 - 60
         else:
             assert not data['window_trades'] and not data['window_candles']
+        page.get_by_role('tab', name='Paper results').click()
+        tracker = page.get_by_role('region', name='Paper tracker', exact=True)
+        if public:
+            rows = page.get_by_role('region', name='Simulated fills and settlements')
+            for label in ['Settled', 'Pending', 'Open · partial', 'No fill · price moved', '+$1.95', '−$3.05']:
+                expect(rows).to_contain_text(label)
+            expect(page.get_by_role('region', name='Closed paper history')).to_contain_text('−$1.10')
+            page.get_by_role('tabpanel').screenshot(path=evidence / 'tracker.png')
+            page.set_viewport_size({'width': 390, 'height': 844})
+            page.wait_for_timeout(350)
+            assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            expect(rows.get_by_role('list')).to_be_visible()
+            expect(rows.get_by_role('list')).to_contain_text('−$3.05')
+            rows.focus()
+            rows.press('Home')
+            page.get_by_role('tabpanel').screenshot(path=evidence / 'tracker-mobile.png')
+            page.set_viewport_size({'width': 1440, 'height': 960})
+        else:
+            expect(tracker).to_have_count(0)
+            expect(page.get_by_text('Tracker off · No ledger loaded')).to_be_visible()
         page.get_by_role('button', name='Replay', exact=True).click()
+        expect(tracker).to_have_count(0)
         upload = page.get_by_test_id('local-import-input')
         upload.set_input_files(str(artifact))
         expect(page.get_by_test_id('imported-badge')).to_be_visible()
@@ -201,7 +222,11 @@ def main():
         base = f'http://127.0.0.1:{port}'
         public = '--feeds' in sys.argv
         env = dict(os.environ, KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port),
-                   BTC15_OFFLINE='0' if public else '1')
+                   BTC15_OFFLINE='0' if public else '1', BTC15_PAPER_TRACKER='1',
+                   BTC15_PAPER_DIR=str(temp / 'paper'))
+        if public:
+            subprocess.run(['node', '--import', 'tsx', 'tests/paper_fixture.ts',
+                            str(temp / 'paper'), str(NOW)], cwd=TERMINAL, check=True)
         server = subprocess.Popen(['node', '--import', 'tsx', '--import', clock.as_uri(),
                                    '--import', './tests/market_fixture.mjs',
                                    'server.ts', '--collector'], cwd=TERMINAL, env=env)
@@ -219,6 +244,7 @@ def main():
             before = {f: f.read_bytes() for f in ticks.rglob('*.json')}
             exercise(base, temp, ticks, evidence, public)
             assert all(file.read_bytes() == data for file, data in before.items())
+            assert (temp / 'paper' / 'tracker.sqlite').exists() == public
             print('PASS: monitor fixture, update, mobile, keyboard, export, replay, mode isolation')
         finally:
             server.terminate()

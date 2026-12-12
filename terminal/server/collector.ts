@@ -1,3 +1,4 @@
+import type { PaperTracker } from './paperTracker.ts';
 import { createMarketReader } from './market.ts';
 import express from 'express';
 import { createArchive, readJson } from './archive.ts';
@@ -84,16 +85,26 @@ export function activeReports(rows: RawDecisionReport[], now: number): RawDecisi
   return [...unique.values()].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp)).slice(-200);
 }
 
-export function collectorRouter(roots: string[], clock = Date.now, market = createMarketReader(clock)) {
-  const router = express.Router();
+export function createReportReader(roots: string[], clock = Date.now) {
   const directories = roots.map(root => new TickDirectory(root));
-  const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   let pending: Promise<RawDecisionReport[][]> | undefined;
+  return async () => {
+    pending ??= Promise.all(directories.map(dir => dir.read(clock())))
+      .finally(() => { pending = undefined; });
+    return activeReports((await pending).flat(), clock());
+  };
+}
+
+export function collectorRouter(roots: string[], clock = Date.now, market = createMarketReader(clock),
+                                reports = createReportReader(roots, clock), tracker?: () => PaperTracker | null) {
+  const router = express.Router();
+  const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   let observed: MarketSnapshot | null = null;
   const archive = createArchive(roots, clock);
   const paths = ['/archive', '/decision/latest', '/history', '/health'];
   const offline = process.env.BTC15_OFFLINE === '1';
   if (!offline) paths.push('/market');
+  if (tracker) paths.push('/paper');
   router.use(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.method !== 'GET') return res.sendStatus(405);
@@ -115,9 +126,12 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
         return res.type('json').send(payload);
       }
       if (!paths.includes(req.path)) return res.sendStatus(404);
-      pending ??= Promise.all(directories.map(dir => dir.read(clock())))
-        .finally(() => { pending = undefined; });
-      const rows = activeReports((await pending).flat(), clock());
+      if (req.path === '/paper') {
+        const paper = tracker?.();
+        if (!paper) return res.sendStatus(503);
+        return res.json(paper.snapshot());
+      }
+      const rows = await reports();
       const latest = rows.at(-1);
       if (!latest || observed?.ticker !== latest.contract_ticker ||
           clock() - observed.receivedAt > 20_000) observed = null;

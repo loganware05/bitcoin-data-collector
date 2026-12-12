@@ -1,3 +1,5 @@
+import { PaperPositions } from './PaperPositions';
+import type { PaperSnapshot } from '../domain/paper';
 import { PaperHistory } from './PaperHistory';
 import { useMemo, useState } from 'react';
 import {
@@ -39,6 +41,9 @@ interface LowerEvidencePanelProps {
   activeTicker: string | null;
   decisionHistory: ContractDecisionEntry[];
   performance: SessionPerformanceSummary;
+  paper: PaperSnapshot | null;
+  paperStatus?: string;
+  clockMs: number;
   feeds: FeedHealthEntry[];
   provenance: RecordProvenance;
   settings: TerminalSettings;
@@ -51,6 +56,9 @@ export function LowerEvidencePanel({
   activeTicker,
   decisionHistory,
   performance,
+  paper,
+  paperStatus,
+  clockMs,
   feeds,
   provenance,
   settings,
@@ -493,12 +501,14 @@ export function LowerEvidencePanel({
       {/* TAB 3: PAPER RESULTS (Isolated Active Session + Dated Dec 9, 2026 Historical Benchmark) */}
       {activeTab === 'performance' && (
         <div role="tabpanel" className="p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {paper ? <PaperPositions paper={paper} now={clockMs} /> : paperStatus &&
+            <p role="status" className="p-2 text-xs text-[#FCD584] lg:col-span-2">{paperStatus} · No ledger loaded</p>}
           {/* Active Session Summary (strictly separated by provenance) */}
           <div className="min-w-0 bg-[#0B1016] border border-[#182330] rounded-sm p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-[#182330] pb-2">
               <div>
                 <h3 className="text-xs font-semibold text-[#E8EEF5]">
-                  Active session —{' '}
+                  {paper ? 'Paper ledger' : 'Active session'} —{' '}
                   {provenance === 'demo'
                     ? 'Synthetic Demo'
                     : provenance === 'imported'
@@ -510,13 +520,13 @@ export function LowerEvidencePanel({
                 </div>
               </div>
               <span className="text-[11px] font-mono-tabular text-[#98A9BC]">
-                Isolated bucket
+                {paper ? 'Forward simulation' : 'Isolated bucket'}
               </span>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
               <div className="bg-[#111923] border border-[#182330] rounded-sm p-2">
-                <div className="text-[11px] text-[#6C7F94]">Independent contracts</div>
+                <div className="text-[11px] text-[#6C7F94]">{paper ? 'Attempted windows' : 'Independent contracts'}</div>
                 <div className="font-mono-tabular text-sm font-semibold text-[#E8EEF5] mt-0.5">
                   {performance.prespecifiedForecasts}
                 </div>
@@ -559,7 +569,9 @@ export function LowerEvidencePanel({
               </div>
             </div>
 
-            <PaperHistory summary={performance} />
+            {paper && !performance.closes.length
+              ? <p className="text-xs text-[#ADC0D5]">Net history appears after the first confirmed settlement.</p>
+              : <PaperHistory summary={performance} />}
             <p className="text-[11px] leading-snug text-[#A7B8CA]">{performance.exclusionsNote}</p>
           </div>
 

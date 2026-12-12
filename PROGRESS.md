@@ -1,5 +1,11 @@
 # Progress
 
+## December 12 · BTC / 15 automated paper tracker for #49
+
+The online loopback server tracks qualifying KXBTC15M paper signals and reconciles finalized markets. Connected Paper results displays fills, exposure status, modeled costs and confirmed net history. Original daily clocks and live-trading restrictions remain unchanged.
+
+[Validation and rollback](docs/evidence/btc15-paper-tracker/README.md)
+
 ## December 12 · BTC / 15 historical depth for #47
 
 Replay can open completed local capture windows and display clock-limited ladders and liquidity maps. Connected retains the current contract's depth in browser memory. Paper results chart explicit closed outcomes and preserve Demo and benchmark separation. The capture trial stays closed.
