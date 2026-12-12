@@ -6,7 +6,7 @@ Bitcoin / Kalshi data collector and hourly event scanner: maps BTC price markets
 
 ## Paper terminal
 
-`terminal/` contains the BTC / 15 React app and Express server. Local Connected mode is an opt-in, loopback-only reader of the existing KXBTC15M monitor files. Run `npm --prefix terminal run collector` after `npm --prefix terminal ci`. The server also reads public Coinbase and Kalshi data for display when the active contract is known. Set `BTC15_OFFLINE=1` to disable external reads. Replay reads matched historical depth sidecars on demand. The Python monitor, schedules, strategy and both paper clocks remain independent. See [terminal documentation](terminal/README.md).
+`terminal/` contains the BTC / 15 React app and Express server. Local Connected mode is an opt-in, loopback-only reader of the existing KXBTC15M monitor files. Run `npm --prefix terminal run collector` after `npm --prefix terminal ci`. The server also reads public Coinbase and Kalshi data for display when the active contract is known. Set `BTC15_OFFLINE=1` to disable external reads. Replay reads matched historical depth sidecars on demand. While online, the local server tracks simulated fills and finalized settlements in a private SQLite ledger. Set `BTC15_PAPER_TRACKER=0` to pause. The Python monitor, schedules, daily strategies and both paper clocks remain independent. See [terminal documentation](terminal/README.md).
 
 ## Primary data root
 

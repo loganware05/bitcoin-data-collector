@@ -233,3 +233,9 @@ For the read-only smoke test, run `npm --prefix terminal run collector`. Compare
 With an active report, inspect `/api/bridge/market` and `/api/bridge/health`. Confirm the matching ticker, completed candles, venue-specific prints and depth receipt time. Missing sides and empty feeds may be legitimate. Never count a stale book as current. Confirm that offline mode omits the market route and that Demo and Replay do not request it.
 
 For archive smoke checks, inspect `/api/bridge/archive` for completed UTC opening times, then read `/api/bridge/archive/<window-open-ms>` for one listed window. Confirm that books and reports have the same ticker and that receipts are inside the window. The list is based on candidate filenames. An empty list or missing match can be legitimate. Never publish raw capture data.
+
+### BTC / 15 paper tracker
+
+The terminal suite exercises eligibility, both sides, partial and missed fills, stale and crossed books, settlement conflicts, restart recovery, retry pacing, exposure limits, route methods and storage isolation. The browser test uses a temporary private ledger populated by the worker with fixture-only responses. It verifies the connected table, mobile list, pending and settled rows, net chart and separation from Replay. The offline run must create no database.
+
+For a local smoke check, GET `/api/bridge/status` and `/api/bridge/paper`. The latter should show a recent check even when there are no positions. A disabled tracker omits the route. Verify a public final result against an archived report in memory. Never seed the operator ledger with test positions or report hypothetical profits as realized exchange returns.

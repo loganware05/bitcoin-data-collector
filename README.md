@@ -15,6 +15,8 @@ npm --prefix terminal run collector
 
 Open [BTC / 15 on this computer](http://127.0.0.1:4315). Connected mode reads the current contract from disk. It shows recorded settlement samples, model probabilities, bid/ask quotes, costs and the engine's paper decision. While a contract is active, the server also reads public Coinbase BTC-USD minute candles and trades, Kalshi trades and bid depth. To keep Connected mode entirely local, run `BTC15_OFFLINE=1 npm --prefix terminal run collector`. Demo and file Replay also work offline. Press Ctrl+C to stop the terminal independently of the monitor.
 
+The local server also tracks simulated fills while running, even when you close the browser. Open **Connected → Paper results** for attempts, pending settlements and net history. The tracker uses a separate private SQLite file and public data. Set `BTC15_PAPER_TRACKER=0` to disable it. No live orders are possible.
+
 See [setup, data sources and troubleshooting](terminal/README.md) and the [desktop](docs/evidence/btc15-market-feeds/connected.png) and [mobile](docs/evidence/btc15-market-feeds/mobile.png) fixture screenshots.
 
 ### Agent skill on Agensi

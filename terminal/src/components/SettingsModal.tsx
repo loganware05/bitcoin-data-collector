@@ -90,6 +90,12 @@ export function SettingsModal({
               {bridgeStatus.reason}
             </p>
 
+            {bridgeStatus.localCollector && bridgeStatus.allowedEndpoints.includes('/paper') && (
+              <p className="text-[#ADC0D5]">
+                The local server tracks simulated fills every 10 seconds, even with the browser closed.
+                Paper results use a private local ledger. Stop the server or start it with BTC15_PAPER_TRACKER=0 to pause tracking.
+              </p>
+            )}
             {!bridgeStatus.localCollector && <div className="border-t border-[#182330] pt-2 space-y-1 text-[11px] text-[#98A9BC]">
               <div className="font-semibold text-[#E8EEF5]">
                 Server-only AI Studio Secrets required (never stored in browser):

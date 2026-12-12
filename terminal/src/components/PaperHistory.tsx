@@ -14,7 +14,7 @@ export function PaperHistory({ summary }: { summary: SessionPerformanceSummary }
   const path = values.map((v, i) => (i ? 'H' + 500 * i / closes.length + 'V' : 'M0 ') + y(v)).join(' ');
   return <section aria-label="Closed paper history" className="space-y-2 text-[11px] text-[#ADC0D5]">
     <div className="flex flex-wrap justify-between gap-2 font-mono-tabular">
-      <span>{wins} wins · {losses} losses · {flat} flat</span>
+      <span>{wins} {wins === 1 ? 'win' : 'wins'} · {losses} {losses === 1 ? 'loss' : 'losses'} · {flat} flat</span>
       <span>Win rate <strong className="text-white">{winRate}%</strong></span>
       <span>Mean <strong className="text-white">{formatSignedPnlUsd(meanPnl)}</strong></span>
     </div>
