@@ -205,6 +205,7 @@ export interface ReplayBundle {
   candles: Candle[];
   trades: TradeRecord[];
   outcomes: WindowOutcomeRecord[];
+  books?: TimedBook[];
   candlesMode: 'ohlcv' | 'sampled_decisions_only';
 }
 
@@ -243,6 +244,7 @@ export interface ExportedWindowArtifact {
   window_decisions: RawDecisionReport[];
   window_candles: Candle[];
   window_trades: TradeRecord[];
+  window_books?: TimedBook[];
 }
 
 export interface TerminalSettings {
@@ -284,4 +286,8 @@ export interface MarketSnapshot {
   spot: TradeRecord[] | null;
   book: ContractBook | null;
   receivedAt: number;
+}
+
+export interface TimedBook extends ContractBook {
+  ticker: string;
 }

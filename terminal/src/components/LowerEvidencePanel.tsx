@@ -1,3 +1,4 @@
+import { PaperHistory } from './PaperHistory';
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
@@ -493,7 +494,7 @@ export function LowerEvidencePanel({
       {activeTab === 'performance' && (
         <div role="tabpanel" className="p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
           {/* Active Session Summary (strictly separated by provenance) */}
-          <div className="bg-[#0B1016] border border-[#182330] rounded-sm p-3 space-y-2.5">
+          <div className="min-w-0 bg-[#0B1016] border border-[#182330] rounded-sm p-3 space-y-2.5">
             <div className="flex items-center justify-between gap-2 border-b border-[#182330] pb-2">
               <div>
                 <h3 className="text-xs font-semibold text-[#E8EEF5]">
@@ -558,7 +559,8 @@ export function LowerEvidencePanel({
               </div>
             </div>
 
-            <p className="text-[11px] leading-snug text-[#6C7F94]">{performance.exclusionsNote}</p>
+            <PaperHistory summary={performance} />
+            <p className="text-[11px] leading-snug text-[#A7B8CA]">{performance.exclusionsNote}</p>
           </div>
 
           {/* Isolated Historical Benchmark: Dec 9, 2026 Forward Packet */}

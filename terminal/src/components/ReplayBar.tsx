@@ -16,6 +16,7 @@ import type { ImportValidationResult, ReplayBundle } from '../domain/types';
 import type { ReplayWindowOption } from '../providers/replay';
 
 interface ReplayBarProps {
+  archive?: React.ReactNode;
   bundle: ReplayBundle;
   hasCustomImport: boolean;
   importStatus: ImportValidationResult | null;
@@ -38,6 +39,7 @@ interface ReplayBarProps {
 }
 
 export function ReplayBar({
+  archive,
   bundle,
   hasCustomImport,
   importStatus,
@@ -158,7 +160,7 @@ export function ReplayBar({
               onChange={(e) => {
                 if (e.target.value) onSelectWindow(e.target.value);
               }}
-              className="bg-[#0B1016] border border-[#1F2D3D] rounded-sm px-2 py-1.5 text-xs font-mono-tabular text-[#E8EEF5]"
+              className="max-w-[80vw] bg-[#0B1016] border border-[#1F2D3D] rounded-sm px-2 py-1.5 text-xs font-mono-tabular text-[#E8EEF5]"
             >
               <option value="" disabled>
                 Select window ({windows.length})
@@ -231,6 +233,7 @@ export function ReplayBar({
         </div>
       </div>
 
+      {archive}
       {/* Row 2: Anti-Look-Ahead Scrubber */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-2">
         <div className="flex items-center justify-between sm:justify-start gap-2 shrink-0 text-xs">
@@ -254,7 +257,7 @@ export function ReplayBar({
           className="flex-1 accent-[#3B82F6] cursor-pointer"
         />
 
-        <span className="text-[11px] text-[#6C7F94] whitespace-nowrap">
+        <span className="text-[11px] text-[#9BB1C7] break-words">
           Zero look-ahead · {bundle.label}
         </span>
       </div>

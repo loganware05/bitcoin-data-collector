@@ -1,3 +1,4 @@
+import { visibleBooks } from '../domain/depth';
 import { parseUtcMs } from '../domain/clock';
 import { computeDynamicLevels } from '../domain/levels';
 import type {
@@ -26,6 +27,7 @@ export interface ReplaySlice {
   visibleDecisions: RawDecisionReport[];
   activeReport: RawDecisionReport | null;
   visibleTrades: TradeRecord[];
+  books: ReturnType<typeof visibleBooks>;
   visibleLevels: DynamicLevel[];
   visibleOutcomes: WindowOutcomeRecord[];
   minClockMs: number;
@@ -154,6 +156,7 @@ export function sliceBundleAtClock(bundle: ReplayBundle, clockMs: number): Repla
     visibleDecisions,
     activeReport,
     visibleTrades,
+    books: visibleBooks(bundle.books, activeReport, clockMs),
     visibleLevels,
     visibleOutcomes,
     minClockMs,

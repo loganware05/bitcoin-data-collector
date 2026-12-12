@@ -1,5 +1,11 @@
 # Progress
 
+## December 12 · BTC / 15 historical depth for #47
+
+Replay can open completed local capture windows and display clock-limited ladders and liquidity maps. Connected retains the current contract's depth in browser memory. Paper results chart explicit closed outcomes and preserve Demo and benchmark separation. The capture trial stays closed.
+
+[Evidence and rollback](docs/evidence/btc15-depth-replay/README.md)
+
 ## December 12 · Market feeds for #45
 
 BTC / 15 now overlays the paper context on completed BTC-USD candles and shows a public trade tape and Kalshi bid depth. The local monitor remains the only decision source. The terminal samples public endpoints while connected. The earlier coverage trial remains closed and live execution remains denied.

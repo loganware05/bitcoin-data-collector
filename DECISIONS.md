@@ -12,6 +12,12 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-012 · Local depth and paper evidence
+
+December 12, 2026 · #47
+
+Use the existing loopback reader for completed capture windows. Join version-one sidecars to explicitly paper-only reports and bound depth by receipt time. Reuse the file Replay clock and label these records as imported. Compute paper history from explicit closed outcomes only. This keeps public feed polling, recorded depth, demonstration data and historical benchmark aggregates separate. The terminal adds no scheduled collection or execution path.
+
 ### ADR-011 · Public data for the local terminal
 
 Accepted December 12, 2026 for #45. Fetch Coinbase BTC-USD candles and prints and Kalshi trade and book snapshots from the loopback server only on request. Derive the Kalshi ticker from the active paper report. No user-specified URL, execution endpoint, scheduled capture or credentials. Use an in-memory cache and expose provider failures separately from paper decisions. The tape is sampled and book age is local receipt age. The earlier depth trial remains closed. Set `BTC15_OFFLINE=1` for file-only operation.
