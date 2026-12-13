@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'node:path';
 import { createReadOnlyBridgeRouter } from './server/readOnlyProxy.ts';
+import { experimentReader } from './server/experiment.ts';
 import { paperDirectory, PaperTracker } from './server/paperTracker.ts';
 import { createReportReader, collectorRouter, loopbackGuard, tickDirectories } from './server/collector.ts';
 
@@ -31,7 +32,8 @@ async function startServer() {
         console.error('Paper tracker unavailable. Check the private ledger directory.');
       }
     };
-    app.use('/api/bridge', collectorRouter(roots, Date.now, undefined, reports, directory ? () => tracker : undefined));
+    app.use('/api/bridge', collectorRouter(roots, Date.now, undefined, reports,
+      directory ? () => tracker : undefined, experimentReader(process.env)));
   } else {
     app.set('trust proxy', 1);
     app.use('/api/bridge', createReadOnlyBridgeRouter(process.env));

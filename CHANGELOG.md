@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- BTC / 15 now monitors three forward paper strategies in Connected Paper results, with per-strategy history, coverage and freshness indicators (#51).
 - KXBTC15M live settlement label harvester + 15m LaunchAgent (`kxbtc15m-labels`)
 - Kalshi RSA/Ed25519 request signing and CF Benchmarks BRTI REST passthrough (soft-fail without creds)
 - Index cascade prefers `cf_benchmarks` before spot for edge-eligible paper ticks (#31)

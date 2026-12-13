@@ -1,7 +1,8 @@
+import { ForwardExperiment } from './ForwardExperiment';
 import { PaperPositions } from './PaperPositions';
 import type { PaperSnapshot } from '../domain/paper';
 import { PaperHistory } from './PaperHistory';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -43,6 +44,7 @@ interface LowerEvidencePanelProps {
   performance: SessionPerformanceSummary;
   paper: PaperSnapshot | null;
   paperStatus?: string;
+  experimentEnabled: boolean;
   clockMs: number;
   feeds: FeedHealthEntry[];
   provenance: RecordProvenance;
@@ -58,6 +60,7 @@ export function LowerEvidencePanel({
   performance,
   paper,
   paperStatus,
+  experimentEnabled,
   clockMs,
   feeds,
   provenance,
@@ -67,6 +70,27 @@ export function LowerEvidencePanel({
 }: LowerEvidencePanelProps) {
   const noTape = feeds.some(feed => feed.feed === 'trades' && feed.status === 'unavailable');
   const [activeTab, setActiveTab] = useState<LowerTab>(noTape ? 'decisions' : 'trades');
+  const [showExperiment, setShowExperiment] = useState(false);
+  const experimentButton = useRef<HTMLButtonElement>(null);
+  const [jumpRequested, setJumpRequested] = useState(false);
+  function jumpToResults() {
+    experimentButton.current?.focus({ preventScroll: true });
+    experimentButton.current?.scrollIntoView({ block: 'start' });
+    setJumpRequested(false);
+  }
+  useEffect(() => {
+    if (!experimentEnabled) return;
+    function openExperiment() {
+      if (window.location.hash !== '#forward-experiment') return;
+      setActiveTab('performance');
+      setShowExperiment(true);
+      window.history.replaceState(null, '', location.pathname + location.search);
+      setJumpRequested(true);
+    }
+    openExperiment();
+    window.addEventListener('hashchange', openExperiment);
+    return () => window.removeEventListener('hashchange', openExperiment);
+  }, [experimentEnabled]);
   const [tradeVenueView, setTradeVenueView] = useState<'kalshi' | 'btc_exchange'>('kalshi');
   const [expandedTicker, setExpandedTicker] = useState<string | null>(null);
 
@@ -500,7 +524,22 @@ export function LowerEvidencePanel({
 
       {/* TAB 3: PAPER RESULTS (Isolated Active Session + Dated Dec 9, 2026 Historical Benchmark) */}
       {activeTab === 'performance' && (
-        <div role="tabpanel" className="p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div role="tabpanel" aria-label="Paper results">
+          {experimentEnabled && (
+            <div className="flex flex-wrap gap-1 p-3 pb-0" role="group" aria-label="Paper results view">
+              {['Paper tracker', 'Forward experiment'].map((label, index) => (
+                <button key={label} ref={index ? experimentButton : undefined} type="button"
+                  aria-pressed={showExperiment === Boolean(index)} onClick={() => setShowExperiment(Boolean(index))}
+                  className="scroll-mt-14 cursor-pointer rounded border border-[#34465A] px-3 py-2 text-xs text-[#ADC0D5] hover:bg-[#182330] aria-pressed:border-[#599AF7] aria-pressed:bg-[#19304E] aria-pressed:text-[#DCEBFF]">
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {experimentEnabled && showExperiment ? (
+            <ForwardExperiment clockMs={clockMs} onReady={jumpRequested ? jumpToResults : undefined} />
+          ) : (
+        <div className="p-3 grid grid-cols-1 lg:grid-cols-2 gap-3">
           {paper ? <PaperPositions paper={paper} now={clockMs} /> : paperStatus &&
             <p role="status" className="p-2 text-xs text-[#FCD584] lg:col-span-2">{paperStatus} · No ledger loaded</p>}
           {/* Active Session Summary (strictly separated by provenance) */}
@@ -636,6 +675,8 @@ export function LowerEvidencePanel({
               ))}
             </ul>
           </div>
+        </div>
+          )}
         </div>
       )}
 

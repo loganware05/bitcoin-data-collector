@@ -1,3 +1,4 @@
+import { AmbiguousRun, type ExperimentReader } from './experiment.ts';
 import type { PaperTracker } from './paperTracker.ts';
 import { createMarketReader } from './market.ts';
 import express from 'express';
@@ -96,7 +97,8 @@ export function createReportReader(roots: string[], clock = Date.now) {
 }
 
 export function collectorRouter(roots: string[], clock = Date.now, market = createMarketReader(clock),
-                                reports = createReportReader(roots, clock), tracker?: () => PaperTracker | null) {
+                                reports = createReportReader(roots, clock), tracker?: () => PaperTracker | null,
+                                experiment?: ExperimentReader) {
   const router = express.Router();
   const limiter = createRateLimiter({ windowMs: 60_000, maxRequests: 120 });
   let observed: MarketSnapshot | null = null;
@@ -105,6 +107,7 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
   const offline = process.env.BTC15_OFFLINE === '1';
   if (!offline) paths.push('/market');
   if (tracker) paths.push('/paper');
+  if (experiment && !offline) paths.push('/experiment');
   router.use(async (req, res) => {
     res.set('Cache-Control', 'no-store');
     if (req.method !== 'GET') return res.sendStatus(405);
@@ -126,6 +129,14 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
         return res.type('json').send(payload);
       }
       if (!paths.includes(req.path)) return res.sendStatus(404);
+      if (req.path === '/experiment' && experiment) {
+        try {
+          return res.json(await experiment());
+        } catch (error) {
+          if (error instanceof AmbiguousRun) return res.status(409).json({ error: 'Select an experiment on the server.' });
+          return res.status(503).json({ error: 'Experiment unavailable.' });
+        }
+      }
       if (req.path === '/paper') {
         const paper = tracker?.();
         if (!paper) return res.sendStatus(503);

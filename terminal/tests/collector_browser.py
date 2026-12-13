@@ -13,6 +13,8 @@ from urllib.request import urlopen
 
 from playwright.sync_api import expect, sync_playwright
 
+from experiment_browser import inspect_experiment, publish
+
 TERMINAL = Path(__file__).resolve().parents[1]
 ROOT = TERMINAL.parent
 sys.path.insert(0, str(ROOT))
@@ -175,7 +177,12 @@ def exercise(base, temp, ticks, evidence, public):
         else:
             expect(tracker).to_have_count(0)
             expect(page.get_by_text('Tracker off · No ledger loaded')).to_be_visible()
+        if public:
+            inspect_experiment(page, base, temp / 'experiment', CLOCK, evidence)
+        else:
+            expect(page.get_by_text('Forward experiment')).to_have_count(0)
         page.get_by_role('button', name='Replay', exact=True).click()
+        expect(page.get_by_text('Forward experiment')).to_have_count(0)
         expect(tracker).to_have_count(0)
         upload = page.get_by_test_id('local-import-input')
         upload.set_input_files(str(artifact))
@@ -190,6 +197,7 @@ def exercise(base, temp, ticks, evidence, public):
         page.get_by_role('button', name='Terminal', exact=True).click()
         page.get_by_role('button', name='Demo', exact=True).click()
         expect(page.get_by_test_id('demo-badge')).to_be_visible()
+        expect(page.get_by_text('Forward experiment')).to_have_count(0)
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$94,352.18')
         page.get_by_role('button', name='Connected', exact=True).click()
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
@@ -223,7 +231,8 @@ def main():
         public = '--feeds' in sys.argv
         env = dict(os.environ, KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port),
                    BTC15_OFFLINE='0' if public else '1', BTC15_PAPER_TRACKER='1',
-                   BTC15_PAPER_DIR=str(temp / 'paper'))
+                   BTC15_PAPER_DIR=str(temp / 'paper'), BTC15_EXPERIMENT_DIR=str(temp / 'experiment'))
+        publish(temp / 'experiment', CLOCK, empty=True)
         if public:
             subprocess.run(['node', '--import', 'tsx', 'tests/paper_fixture.ts',
                             str(temp / 'paper'), str(NOW)], cwd=TERMINAL, check=True)
