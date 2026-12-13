@@ -12,6 +12,14 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-014 · Observe forward research through published exports
+
+December 13, 2026 · #51
+
+The independent observer publishes three overlapping paper strategies. Keep them separate from the terminal's ledger and from one another. The loopback collector reads a single seven-day run, reconciles its summary and CSV records, then returns a bounded projection through a GET route. The browser never selects files. No observer credentials, SQLite access or schedule changes are required.
+
+The two files can change independently. Read the summary on both sides of the trade read and verify each strategy's counts and after-fee results. Retry one inconsistent read, then warn and date any previously verified snapshot. Reject ambiguous selection. Closed fills alone drive the chart and rates. An entry that missed the cap may share a settlement with a filled position.
+
 ### ADR-013 · Forward paper positions and public settlement
 
 December 12, 2026 · #49

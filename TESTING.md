@@ -239,3 +239,9 @@ For archive smoke checks, inspect `/api/bridge/archive` for completed UTC openin
 The terminal suite exercises eligibility, both sides, partial and missed fills, stale and crossed books, settlement conflicts, restart recovery, retry pacing, exposure limits, route methods and storage isolation. The browser test uses a temporary private ledger populated by the worker with fixture-only responses. It verifies the connected table, mobile list, pending and settled rows, net chart and separation from Replay. The offline run must create no database.
 
 For a local smoke check, GET `/api/bridge/status` and `/api/bridge/paper`. The latter should show a recent check even when there are no positions. A disabled tracker omits the route. Verify a public final result against an archived report in memory. Never seed the operator ledger with test positions or report hypothetical profits as realized exchange returns.
+
+### BTC / 15 forward experiment
+
+Run both terminal and browser profiles above. The browser harness generates synthetic observer files in a temporary directory and verifies a cold deep link, keyboard controls, all three strategy cards, the settlement table, filters, paging, 1440 / 390 / 320 px layouts, automatic updates, retry after mismatched files, and separation from the tracker, Demo and Replay. Offline mode must omit the experiment even with an explicit run selected.
+
+For the read-only local smoke check, compare the three summaries in `GET /api/bridge/experiment` with the observer's `status.json` and the attempts with `trades.csv`. Confirm that each result matches its card and that no active market report is required. Use a private test port with an empty `KXBTC15M_OUTPUT_DIR`, `BTC15_PAPER_TRACKER=0` and an explicit `BTC15_EXPERIMENT_DIR` for isolated checks. Never publish the local run or its screenshots.

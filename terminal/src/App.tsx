@@ -20,6 +20,8 @@ export default function App() {
   const { snapshot } = store;
   const local = store.bridgeStatus.localCollector && snapshot.provenance === 'connected';
 
+  const experimentEnabled = Boolean(local && store.view === 'terminal' && store.dataMode === 'connected'
+    && store.bridgeStatus.allowedEndpoints.includes('/experiment'));
   const { paper, paperStatus } = usePaper(Boolean(local && store.bridgeStatus.allowedEndpoints.includes('/paper')));
   if (!store.ready) return <main role="status" className="p-5">Checking data source…</main>;
   const publicData = local && store.bridgeStatus.marketFeeds;
@@ -80,6 +82,9 @@ export default function App() {
             <span className="md:hidden"> · {snapshot.healthSummary.label}</span>
           </span>
           <span className="text-[#ADC0D5]">Paper · {paperStatus}</span>
+          {experimentEnabled && <a className="text-[#93C5FD] underline underline-offset-4" href="#forward-experiment">
+            Forward experiment
+          </a>}
           {publicData ? (
             <div className="sm:ml-auto flex flex-wrap items-center gap-1">
               {candleState !== 'healthy' && (
@@ -196,6 +201,7 @@ export default function App() {
           activeTicker={snapshot.evaluated.raw?.contract_ticker ?? null}
           decisionHistory={snapshot.decisionHistory}
           performance={paper?.performance ?? snapshot.performance}
+          experimentEnabled={experimentEnabled}
           paper={paper}
           paperStatus={local ? paperStatus : undefined}
           clockMs={snapshot.clockMs}

@@ -1,5 +1,11 @@
 # Progress
 
+## December 13 · BTC / 15 forward experiment for #51
+
+Connected Paper results now compares Original momentum, 3–8 minutes left and Signal-price cap. The read-only view includes coverage, freshness, signals, fills, missed attempts, outcomes and separate realized net curves. The tracker and benchmark remain available alongside the experiment.
+
+[Validation and rollback](docs/evidence/btc15-forward-results/README.md)
+
 ## December 12 · BTC / 15 automated paper tracker for #49
 
 The online loopback server tracks qualifying KXBTC15M paper signals and reconciles finalized markets. Connected Paper results displays fills, exposure status, modeled costs and confirmed net history. Original daily clocks and live-trading restrictions remain unchanged.
