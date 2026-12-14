@@ -275,3 +275,6 @@ Run `python3 -m pytest tests/test_btc15_context.py -q` then `python3 -m pytest t
 
 ### Signal Research
 Run the BTC / 15 terminal profiles above, then `python3 terminal/tests/research_browser.py /tmp/btc15-signal-panel` against the production build. Set CHROMIUM_PATH if the bundled browser is incompatible. This uses temporary synthetic inputs, a private loopback port, offline feeds and a disabled tracker. Verify [desktop and narrow evidence](.agent/evidence/btc15-signal-panel/README.md).
+
+### BTC / 15 locked comparison
+Run `python3 -m pytest tests/test_btc15_validation.py -q` and `python3 -m pytest tests/ -q`. The integration tests build synthetic journals and labels in temporary directories. Check the [locked validation record](.agent/evidence/btc15-locked-validation/README.md) before interpreting results.

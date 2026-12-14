@@ -197,3 +197,6 @@ Treat a missing print or grid observation as unknown. Require timestamped supple
 
 ### 2026-12-14 · #61
 Keep research off by default. Read one server-selected file with bounded size and a projected response. Match ticker, target, UTC window and cutoff on every render. Exclude future outcomes. Report missing input explicitly. Never use the observer ledger, tracker, bounded display tape or browser as a source of research features.
+
+### 2026-12-14 · #63
+Freeze the primary five-minute D minus C Brier test before observing outcomes. Require independently retained registration hashes, disjoint chronological phases, receipt-aware final labels, whole-day resampling and common eligible contracts. Keep exploratory paper scenarios, early exits and next-quote scores separate. No automatic promotion or execution.

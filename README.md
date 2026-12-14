@@ -670,3 +670,7 @@ The [offline market context guide](.agent/evidence/btc15-market-context/README.m
 ### BTC / 15 Signal Research
 
 The [read-only dashboard](.agent/evidence/btc15-signal-panel/README.md) is opt-in on the loopback collector. It aligns BTC, target, anchored VWAP, YES midpoint, model probability and 60-second divergence. No capture or order actions are available from the panel.
+
+### BTC / 15 locked paper validation
+
+The [registration and scoring guide](.agent/evidence/btc15-locked-validation/README.md) describes the offline A–D comparison, dated splits, input hashes, fee requirements and uncertainty. The supplied example is synthetic. No trial or trading process starts automatically.

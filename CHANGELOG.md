@@ -58,3 +58,6 @@ Added a standalone offline BTC15 market context reader with four optional indica
 
 ### 2026-12-14 · #61
 Added the optional BTC / 15 Signal Research panel, aligned charts, point-in-time replay and outcome comparison display.
+
+### 2026-12-14 · #63
+Added offline BTC15 preregistration, matched forecast scoring, day-block uncertainty, separate paper scenarios and synthetic evidence.
