@@ -52,3 +52,6 @@ Issue #55 adds a standalone archive and replay CLI. No browser, live observer, d
 
 ### BTC15 observation features
 The standalone kxbtc15m_indicators.py reads a stopped v1 journal. The feature schema is btc15-indicators-v1. Keep the active observer, tracker, clocks, browser and execution independent of it.
+
+### BTC15 context
+kxbtc15m_context.py adds context_v1 to an offline PR 3 report. Supplemental evidence is private, operator-supplied and tied to a journal run, contract and cutoff. No live integration.

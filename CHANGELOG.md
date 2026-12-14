@@ -52,3 +52,6 @@ Added opt-in KXBTC15M research capture, point-in-time replay and 48-hour P1 cove
 
 ### 2026-12-14 · #57
 Added read-only BTC15 gap60 and normalized distance estimates with explicit timing diagnostics and missing-data reasons.
+
+### 2026-12-14 · #59
+Added a standalone offline BTC15 market context reader with four optional indicators and per-feature validity reasons.

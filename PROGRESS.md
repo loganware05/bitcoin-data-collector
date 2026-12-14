@@ -88,3 +88,6 @@ PR 1 merged at 0400039. Captain approved #55. Added opt-in capture, replay, offl
 
 ### 2026-12-14 · BTC / 15 PR 3
 PR 2 merged at 42b9007. Captain approved PR 3. Issue #57 adds offline probability divergence and volatility-adjusted target distance. Predictive value, a new P1 trial, closing-average accounting and deployment remain pending.
+
+### 2026-12-14 · BTC / 15 PR 4
+PR 3 merged at 944158c. Captain approved #59. Four offline context features are independently switchable. Verified settlement grids, continuous trade coverage, benchmark access and predictive performance remain unproven. No trial started.

@@ -269,3 +269,6 @@ Install requirements.txt and requirements-btc15-research.txt in the test environ
 
 ### BTC15 indicators
 Run `python3 -m pytest tests/test_btc15_indicators.py -q` and `python3 -m pytest tests/ -q`. Fixtures build temporary SQLite journals. No sign-in or network feed is required. Check [the frozen timing policy and examples](.agent/evidence/btc15-repricing-distance/README.md) before changing any thresholds.
+
+### BTC15 market context
+Run `python3 -m pytest tests/test_btc15_context.py -q` then `python3 -m pytest tests/ -q`. Temporary journals and synthetic evidence exercise [the context contract](.agent/evidence/btc15-market-context/README.md). No account or network access is needed.

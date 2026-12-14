@@ -662,3 +662,7 @@ Add your license here.
 ### BTC / 15 observation indicators
 
 Run `python3 kxbtc15m_indicators.py "$PRIVATE_ARCHIVE" --as-of "$UTC_CUTOFF"` on a stopped v1 archive. The [indicator guide](.agent/evidence/btc15-repricing-distance/README.md) explains the signed 60-second gap, both distance estimates and missing values. No trading recommendation is produced.
+
+### BTC / 15 optional market context
+
+The [offline market context guide](.agent/evidence/btc15-market-context/README.md) covers closing averages, taker flow, book liquidity and anchored Coinbase VWAP. The existing indicator CLI and live services are unchanged.

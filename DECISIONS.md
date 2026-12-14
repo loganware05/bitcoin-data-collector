@@ -191,3 +191,6 @@ Keep the BTC15 archive isolated from every running observer. Use signed read-onl
 
 ### 2026-12-14 · #57
 Use backward receipt matching at two cutoffs for observation-only repricing. Retain the BTC-only settlement model and compare normalized distances at 55% and trailing realized volatility. No model training, trade direction, live collection or changes to decision inputs.
+
+### 2026-12-14 · #59
+Treat a missing print or grid observation as unknown. Require timestamped supplemental evidence for inputs the v1 journal cannot establish. Only unrounded equal-weight grids are supported. Keep signed taker flow, displayed depth and Coinbase spot distinct. No trader attribution or order actions.
