@@ -58,3 +58,6 @@ kxbtc15m_context.py adds context_v1 to an offline PR 3 report. Supplemental evid
 
 ### Signal Research panel
 The collector advertises /research only with BTC15_RESEARCH=1. The local export path stays server-side. Demo uses synthetic history. Replay uses its own optional research attachment. Paper tracking and Forward experiment remain independent.
+
+### BTC / 15 locked comparison
+kxbtc15m_validation.py and kxbtc15m_paper_eval.py operate on stopped journals and receipt-timestamped finalized labels. They cannot place orders, write the paper ledger or advance the observer. Existing study, execution readiness and Phase A checks remain independent.

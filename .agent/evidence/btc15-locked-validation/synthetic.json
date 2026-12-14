@@ -1,0 +1,867 @@
+{
+  "conclusion": "fixture_only",
+  "diagnostics": {
+    "180": {
+      "eligible": 8,
+      "paired": {
+        "d_minus_c": -0.02175252774373634,
+        "days": 2,
+        "interval": [
+          -0.031838776044797845,
+          -0.008304196675654333
+        ],
+        "n": 7,
+        "verdict": "favors_D"
+      },
+      "scheduled": 192
+    },
+    "300": {
+      "eligible": 8,
+      "paired": {
+        "d_minus_c": -0.013353468791012861,
+        "days": 2,
+        "interval": [
+          -0.01915086714658845,
+          -0.005623604316912075
+        ],
+        "n": 7,
+        "verdict": "favors_D"
+      },
+      "scheduled": 192
+    },
+    "45": {
+      "eligible": 8,
+      "paired": {
+        "d_minus_c": -0.032371454291213894,
+        "days": 2,
+        "interval": [
+          -0.050241882000725255,
+          -0.008544217345198743
+        ],
+        "n": 7,
+        "verdict": "favors_D"
+      },
+      "scheduled": 192
+    },
+    "600": {
+      "eligible": 8,
+      "paired": {
+        "d_minus_c": -0.004677070815123823,
+        "days": 2,
+        "interval": [
+          -0.006602329717486866,
+          -0.002110058945306433
+        ],
+        "n": 7,
+        "verdict": "favors_D"
+      },
+      "scheduled": 192
+    }
+  },
+  "gates": {
+    "dual_floor_met": false,
+    "other_project_diagnostics": "separate_review_required",
+    "settled_labels": 0,
+    "verified_days": 0
+  },
+  "live_money": "DENIED",
+  "pin": "c52c27324ecb089b21144549e32cbe882c3cb54506aa943ce51ea4c2daf4ff96",
+  "primary": {
+    "eligible": 8,
+    "exclusions": {
+      "missing": 184
+    },
+    "fitted": true,
+    "labels": {
+      "pending": 1,
+      "settled": 7
+    },
+    "matched_coverage": 0.036458333333333336,
+    "metrics": {
+      "A": {
+        "bins": [
+          {
+            "decile": 4,
+            "forecast": 0.43,
+            "n": 3,
+            "observed": 0.3333333333333333
+          },
+          {
+            "decile": 5,
+            "forecast": 0.5700000000000001,
+            "n": 4,
+            "observed": 1.0
+          }
+        ],
+        "brier": 0.2049,
+        "calibration_error": 0.2871428571428571,
+        "log_loss": 0.6023833684593966,
+        "n": 7
+      },
+      "B": {
+        "bins": [
+          {
+            "decile": 1,
+            "forecast": 0.18204124620965656,
+            "n": 3,
+            "observed": 0.3333333333333333
+          },
+          {
+            "decile": 8,
+            "forecast": 0.8175898092841707,
+            "n": 4,
+            "observed": 1.0
+          }
+        ],
+        "brier": 0.12406120917904603,
+        "calibration_error": 0.16907386060490678,
+        "log_loss": 0.4158552598583153,
+        "n": 7
+      },
+      "C": {
+        "bins": [
+          {
+            "decile": 4,
+            "forecast": 0.4823192280465404,
+            "n": 3,
+            "observed": 0.3333333333333333
+          },
+          {
+            "decile": 5,
+            "forecast": 0.5176972051138,
+            "n": 4,
+            "observed": 1.0
+          }
+        ],
+        "brier": 0.23767442870818725,
+        "calibration_error": 0.33945269481206014,
+        "log_loss": 0.6684858706297826,
+        "n": 7
+      },
+      "D": {
+        "bins": [
+          {
+            "decile": 4,
+            "forecast": 0.4620320236577837,
+            "n": 3,
+            "observed": 0.3333333333333333
+          },
+          {
+            "decile": 5,
+            "forecast": 0.5379691584753601,
+            "n": 4,
+            "observed": 1.0
+          }
+        ],
+        "brier": 0.22432095991717435,
+        "calibration_error": 0.3191742052959872,
+        "log_loss": 0.641692821447861,
+        "n": 7
+      }
+    },
+    "missing_input_rate": 0.9583333333333334,
+    "next_quote": {
+      "n": 8,
+      "rmse": {
+        "A": 0.07000000000000003,
+        "B": 0.31777433508156705,
+        "C": 0.01768899044194089,
+        "D": 0.03796856741338887
+      }
+    },
+    "paired": {
+      "d_minus_c": -0.013353468791012861,
+      "days": 2,
+      "interval": [
+        -0.01915086714658845,
+        -0.005623604316912075
+      ],
+      "n": 7,
+      "verdict": "favors_D"
+    },
+    "paper": {
+      "adverse": {
+        "A": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        },
+        "B": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -6.5696,
+            "coverage": 0.041666666666666664,
+            "drawdown": 6.5696,
+            "realized_per_scheduled": -0.034216666666666666,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.8212
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": 8.412,
+            "coverage": 0.036458333333333336,
+            "drawdown": 3.0839999999999996,
+            "realized_per_scheduled": 0.043812500000000004,
+            "settlement_bounds": [
+              5.328000000000001,
+              10.328000000000001
+            ],
+            "unresolved": 1,
+            "worst_loss": -3.084
+          }
+        },
+        "C": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -0.9935999999999999,
+            "coverage": 0.041666666666666664,
+            "drawdown": 0.9935999999999999,
+            "realized_per_scheduled": -0.005175,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.1242
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": -11.709000000000001,
+            "coverage": 0.036458333333333336,
+            "drawdown": 11.935,
+            "realized_per_scheduled": -0.06098437500000001,
+            "settlement_bounds": [
+              -14.096000000000002,
+              -9.096000000000002
+            ],
+            "unresolved": 1,
+            "worst_loss": -2.387
+          }
+        },
+        "D": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        }
+      },
+      "base": {
+        "A": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        },
+        "B": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -5.776800000000001,
+            "coverage": 0.041666666666666664,
+            "drawdown": 5.776800000000001,
+            "realized_per_scheduled": -0.030087500000000003,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.7221
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": 8.7571,
+            "coverage": 0.036458333333333336,
+            "drawdown": 3.0347,
+            "realized_per_scheduled": 0.04560989583333333,
+            "settlement_bounds": [
+              5.7223999999999995,
+              10.7224
+            ],
+            "unresolved": 1,
+            "worst_loss": -3.0347
+          }
+        },
+        "C": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -0.19280000000000003,
+            "coverage": 0.041666666666666664,
+            "drawdown": 0.19280000000000003,
+            "realized_per_scheduled": -0.0010041666666666669,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.0241
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": -11.356900000000001,
+            "coverage": 0.036458333333333336,
+            "drawdown": 11.6835,
+            "realized_per_scheduled": -0.05915052083333334,
+            "settlement_bounds": [
+              -13.693600000000002,
+              -8.693600000000002
+            ],
+            "unresolved": 1,
+            "worst_loss": -2.3367
+          }
+        },
+        "D": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        }
+      },
+      "delayed": {
+        "A": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        },
+        "B": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -5.776800000000001,
+            "coverage": 0.041666666666666664,
+            "drawdown": 5.776800000000001,
+            "realized_per_scheduled": -0.030087500000000003,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.7221
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": 8.7571,
+            "coverage": 0.036458333333333336,
+            "drawdown": 3.0347,
+            "realized_per_scheduled": 0.04560989583333333,
+            "settlement_bounds": [
+              5.7223999999999995,
+              10.7224
+            ],
+            "unresolved": 1,
+            "worst_loss": -3.0347
+          }
+        },
+        "C": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -0.19280000000000003,
+            "coverage": 0.041666666666666664,
+            "drawdown": 0.19280000000000003,
+            "realized_per_scheduled": -0.0010041666666666669,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.0241
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": -11.356900000000001,
+            "coverage": 0.036458333333333336,
+            "drawdown": 11.6835,
+            "realized_per_scheduled": -0.05915052083333334,
+            "settlement_bounds": [
+              -13.693600000000002,
+              -8.693600000000002
+            ],
+            "unresolved": 1,
+            "worst_loss": -2.3367
+          }
+        },
+        "D": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        }
+      },
+      "legacy_2c": {
+        "A": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        },
+        "B": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -6.0,
+            "coverage": 0.041666666666666664,
+            "drawdown": 6.0,
+            "realized_per_scheduled": -0.03125,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.75
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": 8.65,
+            "coverage": 0.036458333333333336,
+            "drawdown": 3.05,
+            "realized_per_scheduled": 0.04505208333333333,
+            "settlement_bounds": [
+              5.6000000000000005,
+              10.6
+            ],
+            "unresolved": 1,
+            "worst_loss": -3.05
+          }
+        },
+        "C": {
+          "attempts": 8,
+          "decisions": {
+            "filled": 8
+          },
+          "early_exit": {
+            "closed": 8,
+            "closed_net": -0.39999999999999997,
+            "coverage": 0.041666666666666664,
+            "drawdown": 0.39999999999999997,
+            "realized_per_scheduled": -0.0020833333333333333,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": -0.05
+          },
+          "fill_rate": 1.0,
+          "fills": 8,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 40,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 7,
+            "closed_net": -11.45,
+            "coverage": 0.036458333333333336,
+            "drawdown": 11.75,
+            "realized_per_scheduled": -0.05963541666666666,
+            "settlement_bounds": [
+              -13.799999999999999,
+              -8.799999999999999
+            ],
+            "unresolved": 1,
+            "worst_loss": -2.35
+          }
+        },
+        "D": {
+          "attempts": 0,
+          "decisions": {
+            "NO TRADE": 8
+          },
+          "early_exit": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          },
+          "fill_rate": null,
+          "fills": 0,
+          "misses": 0,
+          "missing": 184,
+          "quantity": 0,
+          "scheduled": 192,
+          "settlement": {
+            "closed": 0,
+            "closed_net": null,
+            "coverage": 0.0,
+            "drawdown": null,
+            "realized_per_scheduled": null,
+            "settlement_bounds": null,
+            "unresolved": 0,
+            "worst_loss": null
+          }
+        }
+      }
+    },
+    "phase_counts": {
+      "calibrate": {
+        "eligible": 4,
+        "scheduled": 96,
+        "settled": 4
+      },
+      "test": {
+        "eligible": 8,
+        "scheduled": 192,
+        "settled": 7
+      },
+      "train": {
+        "eligible": 4,
+        "scheduled": 96,
+        "settled": 4
+      }
+    },
+    "scheduled": 192,
+    "stability": {
+      "2026-01-03": {
+        "d_minus_c": -0.019150867146588424,
+        "n": 4
+      },
+      "2026-01-04": {
+        "d_minus_c": -0.005623604316912084,
+        "n": 3
+      },
+      "spread_le_4c": {
+        "d_minus_c": -0.013353468791012901,
+        "n": 7
+      },
+      "vol_missing": {
+        "d_minus_c": -0.013353468791012901,
+        "n": 7
+      }
+    }
+  },
+  "registration": {
+    "code": {
+      "kxbtc15m_index_provider": "c8f6bb48410ea511563279d3a70aafe330be4f24cd53e6513d820d8c4822ce56",
+      "kxbtc15m_indicators": "48f736e98d5fad4fbd5171ee7ff7ccfc31b1f07aba742c3e120951ec20930d85",
+      "kxbtc15m_paper_eval": "963681a2d5d718a4a474a698a2764b7b6024b31f2bcdbb92f9fa62b21f64febe",
+      "kxbtc15m_quotes": "72744d1455b422999bcedbdd324d9e9ace3d17305d40455b405a246f1c6210f2",
+      "kxbtc15m_research": "e41269259b0cbc8ded006b69d133f9e3f0e93615e76d5a1c79cc413c009c022e",
+      "kxbtc15m_settlement_model": "fbbcaee203f5d13f2b2f234e18f2a2e4cea2f11172f8a930a2a05ce52d431c38",
+      "kxbtc15m_validation": "676a9a47888b50eb20adbdc257044ba1f4ddeaa763464c59e6d3b1147c3e5b7c",
+      "signal_engine": "9f84ba627f10dffc0b3830b60009a342150790cbbf5d8aa5304df2846d915627"
+    },
+    "dates": [
+      "2026-01-01T00:00:00+00:00",
+      "2026-01-02T00:00:00+00:00",
+      "2026-01-03T00:00:00+00:00",
+      "2026-01-05T00:00:00+00:00",
+      "2026-01-06T00:00:00+00:00"
+    ],
+    "fees": {
+      "events": {
+        "KXBTC15M-0": null,
+        "KXBTC15M-1": null,
+        "KXBTC15M-10": null,
+        "KXBTC15M-11": null,
+        "KXBTC15M-12": null,
+        "KXBTC15M-13": null,
+        "KXBTC15M-14": null,
+        "KXBTC15M-15": null,
+        "KXBTC15M-2": null,
+        "KXBTC15M-3": null,
+        "KXBTC15M-4": null,
+        "KXBTC15M-5": null,
+        "KXBTC15M-6": null,
+        "KXBTC15M-7": null,
+        "KXBTC15M-8": null,
+        "KXBTC15M-9": null
+      },
+      "multiplier": "1",
+      "reference": "synthetic",
+      "rounding": "centicent",
+      "series": "KXBTC15M",
+      "type": "quadratic",
+      "verified": true
+    },
+    "policy": {
+      "bootstrap_days": 2000,
+      "checkpoints": [
+        300,
+        600,
+        180,
+        45
+      ],
+      "estimator": "L2 logistic C=1, intervening sigmoid C=1",
+      "execution": "five full contracts, positive signal net, first fresh book within 5s, no fallback",
+      "exploratory": [
+        "diagnostic checkpoints",
+        "next quote",
+        "early exit",
+        "paper scenarios",
+        "stability strata"
+      ],
+      "features": "btc15-indicators-v1",
+      "hypothesis": "D minus C Brier < 0 at 300s",
+      "max_age_s": 30,
+      "max_skew_s": 5,
+      "models": [
+        "A-v1 midpoint",
+        "B-v1 BTC",
+        "C-v1 A+B",
+        "D-v1 A+B+gap60 fraction"
+      ],
+      "quote_horizon_s": 60,
+      "scenarios": {
+        "adverse": [
+          1,
+          1
+        ],
+        "base": [
+          1,
+          0
+        ],
+        "delayed": [
+          3,
+          0
+        ],
+        "legacy_2c": [
+          1,
+          0
+        ]
+      },
+      "schema": "btc15.lock.v1",
+      "seed": 6301
+    },
+    "registered": "2025-12-31T00:00:00+00:00",
+    "runtime": [
+      "3.12.5",
+      "1.26.4",
+      "1.6.1"
+    ],
+    "source": "fixture"
+  },
+  "warning": "Synthetic software test only. No observed performance."
+}
