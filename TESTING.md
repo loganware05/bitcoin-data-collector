@@ -266,3 +266,6 @@ Verify the complete, single omission and double omission examples with the origi
 
 ### BTC15 research
 Install requirements.txt and requirements-btc15-research.txt in the test environment. Run `python3 -m pytest tests/test_btc15_research.py -q` for offline capture and replay fixtures. The full suite uses `python3 -m pytest tests/ -q`. No credentials or live trial required.
+
+### BTC15 indicators
+Run `python3 -m pytest tests/test_btc15_indicators.py -q` and `python3 -m pytest tests/ -q`. Fixtures build temporary SQLite journals. No sign-in or network feed is required. Check [the frozen timing policy and examples](.agent/evidence/btc15-repricing-distance/README.md) before changing any thresholds.
