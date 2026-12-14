@@ -137,3 +137,23 @@ def test_from_latest_snapshot_skips_null_spot_rows(tmp_path):
     assert q.value == 64000.0
     assert q.source == "exchange_spot_proxy"
     assert "20260101T000000Z" in q.detail
+
+
+def test_no_target_or_final_field_is_an_index():
+    from kxbtc15m_index_provider import from_kalshi_market_raw
+    for key in ("strike_price", "functional_strike", "custom_strike", "floor_strike",
+                "cap_strike", "yes_strike", "settlement_value", "settlement_value_dollars",
+                "expiration_value", "yes_ask_dollars"):
+        q = from_kalshi_market_raw({key: 65586.65})
+        assert q.value is None and q.source == "unavailable", key
+
+
+def test_untrusted_provenance_stays_unverified(tmp_path):
+    f = tmp_path / "index.json"
+    f.write_text('{"cf_benchmarks_index": 65586.65}')
+    assert resolve_index_cascade(index_file=f).source == "file_drop"
+    for source in ("kalshi_api", "cf_benchmarks", "fixture"):
+        assert resolve_settlement_index(explicit=65586.65, spot_proxy=None,
+                                        explicit_source=source)[1] == "operator_supplied"
+    assert resolve_index_cascade(market_raw={"strike_price": 65586.65},
+                                 spot_proxy=65000).source == "exchange_spot_proxy"

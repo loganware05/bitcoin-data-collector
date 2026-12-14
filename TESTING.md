@@ -245,3 +245,21 @@ For a local smoke check, GET `/api/bridge/status` and `/api/bridge/paper`. The l
 Run both terminal and browser profiles above. The browser harness generates synthetic observer files in a temporary directory and verifies a cold deep link, keyboard controls, all three strategy cards, the settlement table, filters, paging, 1440 / 390 / 320 px layouts, automatic updates, retry after mismatched files, and separation from the tracker, Demo and Replay. Offline mode must omit the experiment even with an explicit run selected.
 
 For the read-only local smoke check, compare the three summaries in `GET /api/bridge/experiment` with the observer's `status.json` and the attempts with `trades.csv`. Confirm that each result matches its card and that no active market report is required. Use a private test port with an empty `KXBTC15M_OUTPUT_DIR`, `BTC15_PAPER_TRACKER=0` and an explicit `BTC15_EXPERIMENT_DIR` for isolated checks. Never publish the local run or its screenshots.
+
+## KXBTC15M input integrity (#53)
+
+Use Python 3.12 with the collector dependencies, cryptography and pytest. Node 22.13+ runs the shared price fixtures. Use isolated state only. The fixture market has no quote-specific time or size. The CLI should abstain. The fixed-clock qualified tests supply those fields independently.
+
+```sh
+python3 -m pytest -q tests/test_kxbtc15m_{quote_integrity,input_integrity,decision_engine,verified_index_labels,real_market_validation,live_readiness}.py
+python3 -m pytest tests/ -q
+npm --prefix terminal run lint
+npm --prefix terminal test
+BTC15_OFFLINE=1 npm --prefix terminal test
+npm --prefix terminal run build
+npm --prefix terminal audit
+```
+
+Run both isolated browser profiles in the paper terminal section. Use the documented CHROMIUM_PATH setting if the bundled browser cannot launch. The tests use a temporary state directory and stubbed public responses. Never run daily wrappers against operator data for these checks.
+
+Verify the complete, single omission and double omission examples with the original bid prices and a qualifying timestamped book. At 39% YES expect 54¢/52¢ asks, 6¢ spread, −17¢/+7¢ modeled edges and NO TRADE. Fixture inputs always remain unverified. Verify an equal target and authenticated mock index can qualify, then corrupt the receipt, source or evidence flag. Both downstream consumers must exclude the invalid row. See [the validation record](.agent/evidence/btc15-signal-integrity/README.md).

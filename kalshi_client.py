@@ -230,7 +230,7 @@ def sign_kalshi_request(private_key: Any, *, timestamp_ms: str, method: str, sig
 
 
 def parse_cf_brti_payload(payload: Any) -> tuple[float | None, str]:
-    """Extract a BRTI numeric value from CF / Kalshi passthrough JSON shapes."""
+    """Legacy numeric parser for diagnostics only. Never use for evidence."""
     if payload is None:
         return None, "empty_payload"
     if isinstance(payload, (int, float)):
@@ -298,10 +298,10 @@ class KalshiClient:
             try:
                 self._private_key = _load_private_key(self.private_key_path)  # type: ignore[arg-type]
                 logger.info("Kalshi credentials loaded for signed read endpoints.")
-            except Exception as exc:  # noqa: BLE001
+            except Exception:  # noqa: BLE001
                 self.authenticated = False
                 self._private_key = None
-                msg = f"Kalshi private key load failed: {exc}; using public market data only."
+                msg = "Kalshi private key load failed. Using public market data only."
                 logger.warning(msg)
                 self.warnings.append(msg)
 
@@ -406,37 +406,29 @@ class KalshiClient:
                 break
         return all_markets
 
-    def fetch_cf_brti(self) -> tuple[float | None, str, str]:
-        """Fetch BTC Real-Time Index via Kalshi CF Benchmarks REST passthrough.
+    def fetch_cf_brti_observation(self):
+        from kxbtc15m_index_provider import SettlementIndexQuote, signed_brti
 
-        Returns (value, source, detail). Soft-fails to (None, unavailable, ...) when
-        credentials/entitlement are missing — never raises for ops continuity.
-        """
         self.cf_brti_source_time = None
-        if not self.authenticated or self._private_key is None:
-            return None, "unavailable", "cf_brti_auth_missing"
+        if not self.authenticated or self._private_key is None or not self.api_key_id:
+            return SettlementIndexQuote(None, "unavailable", "cf_brti_auth_missing")
+        if self.cfg.base_url.rstrip("/") not in {
+            DEFAULT_BASE_URL, "https://external-api.kalshi.com/trade-api/v2",
+        }:
+            return SettlementIndexQuote(None, "unavailable", "untrusted_brti_endpoint")
         try:
-            data = self._get(
-                "/cfbenchmarks/values",
-                params={"id": "BRTI"},
-                signed=True,
-            )
-        except Exception as exc:  # noqa: BLE001
-            msg = f"cf_brti_fetch_failed:{exc}"
-            logger.warning(msg)
-            self.warnings.append(msg)
-            return None, "unavailable", msg
+            data = self._get("/cfbenchmarks/values", params={"id": "BRTI"}, signed=True)
+        except (RuntimeError, httpx.HTTPError, OSError, ValueError):
+            # Exceptions can contain private request details.
+            return SettlementIndexQuote(None, "unavailable", "cf_brti_fetch_failed")
+        quote = signed_brti(data, datetime.now(UTC))
+        self.cf_brti_source_time = quote.observed
+        return quote
 
-        # Passthrough wraps upstream under `data`
-        candidate: Any = data.get("data") if isinstance(data, dict) else data
-        if candidate is None:
-            candidate = data
-        value, detail = parse_cf_brti_payload(candidate)
-        if detail.startswith("payload[-1]:") and isinstance(candidate["payload"][-1], dict):
-            self.cf_brti_source_time = candidate["payload"][-1].get("time")
-        if value is None:
-            return None, "unavailable", f"cf_brti_parse:{detail}"
-        return value, "cf_benchmarks", f"passthrough:BRTI:{detail}"
+    def fetch_cf_brti(self) -> tuple[float | None, str, str]:
+        """Compatibility view. Scalar values cannot prove eligibility."""
+        quote = self.fetch_cf_brti_observation()
+        return quote.value, quote.source, quote.detail
 
     def fetch_settled_kxbtc15m_markets(self, *, max_pages: int = 5) -> list[dict[str, Any]]:
         """Public finalized/settled KXBTC15M markets (no auth required)."""
@@ -532,8 +524,8 @@ class KalshiClient:
                 warnings.append(f"No markets returned for series {KXBTC15M_SERIES_TICKER}.")
             normalized = [normalize_market(m) for m in raw if m.get("ticker")]
             return FetchResult(markets=normalized, warnings=warnings, api_available=True)
-        except Exception as exc:  # noqa: BLE001
-            msg = f"Kalshi API unavailable for {KXBTC15M_SERIES_TICKER}: {exc}"
+        except (RuntimeError, httpx.HTTPError, OSError, ValueError, TypeError, OverflowError, AttributeError):
+            msg = "Kalshi API unavailable for KXBTC15M"
             logger.warning(msg)
             warnings.append(msg)
             return FetchResult(markets=[], warnings=warnings, api_available=False)

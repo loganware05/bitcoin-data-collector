@@ -19,6 +19,8 @@ _HERE = Path(__file__).resolve().parent
 if str(_HERE) not in sys.path:
     sys.path.insert(0, str(_HERE))
 
+sys.path.insert(0, str(_HERE.parents[1]))
+from kxbtc15m_evidence import envelope_valid, unique_verified
 from phase_b_paper_loop import ConservativeFillModel, DayClock, PaperMetrics  # noqa: E402
 from phase_c_breaker_stubs import PortfolioState, RiskLimits, evaluate_gates  # noqa: E402
 
@@ -47,7 +49,9 @@ def passes_strategy(row: dict[str, Any], filters: dict[str, Any]) -> bool:
         return False
     conf = float(row.get("confidence") or 0.0)
     edge = float(row.get("net_edge") or 0.0)
-    spread = float(row.get("bid_ask_spread") or 0.0)
+    if row.get("bid_ask_spread") is None:
+        return False
+    spread = float(row["bid_ask_spread"])
     liq = float(row.get("liquidity_score") or 0.0)
     tte = float(row.get("time_remaining_seconds") or 0.0)
     ask = row.get("yes_ask") if side == "BUY YES" else row.get("no_ask")
@@ -55,7 +59,7 @@ def passes_strategy(row: dict[str, Any], filters: dict[str, Any]) -> bool:
     return (
         conf >= float(filters.get("min_confidence") or 0.0)
         and edge >= float(filters.get("min_edge") or 0.0)
-        and spread <= float(filters.get("max_spread") or 1.0)
+        and 0 < spread <= float(filters.get("max_spread") or 1.0)
         and liq >= float(filters.get("min_liquidity_score") or 0.0)
         and float(filters.get("min_tte_seconds") or 0.0)
         <= tte
@@ -119,13 +123,13 @@ def main() -> int:
     tick_file = latest_tick(args.decision_dir)
     payload = load_json(tick_file, {})
     decisions = list(payload.get("decisions") or [])
-    candidates = [d for d in decisions if passes_strategy(d, filters)]
-    edge_candidates = [
-        d
-        for d in candidates
-        if d.get("counts_as_edge_evidence", False)
-        or str(d.get("settlement_index_source") or "") in {"kalshi_api", "cf_benchmarks"}
-    ]
+    # Older continuity rows retain their separate simulation path, never verified status.
+    eligible = unique_verified(decisions) if envelope_valid(payload) else []
+    edge_candidates = [d for d in eligible if passes_strategy(d, filters)]
+    candidates = edge_candidates
+    if "input_version" not in payload and payload.get("approved_for_execution") is False:
+        candidates = [d for d in decisions if "input_version" not in d
+                      and d.get("approved_for_execution") is False and passes_strategy(d, filters)]
 
     prev = load_json(metrics_path, {})
     portfolio = PortfolioState(
@@ -154,11 +158,7 @@ def main() -> int:
             fill = model.simulate(side, bid=bid, ask=ask, qty=args.qty, rng_u=rng.random())
             fill["contract_ticker"] = row.get("contract_ticker")
             fill["recommendation"] = side_rec
-            fill["counts_as_edge_evidence"] = bool(
-                row.get("counts_as_edge_evidence")
-                or str(row.get("settlement_index_source") or "")
-                in {"kalshi_api", "cf_benchmarks"}
-            )
+            fill["counts_as_edge_evidence"] = row in edge_candidates
             fills.append(fill)
             if fill["filled_qty"]:
                 portfolio.position_contracts += int(fill["filled_qty"])

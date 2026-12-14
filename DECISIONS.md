@@ -12,6 +12,14 @@ Record architectural and process decisions here (ADR style).
 - **Decision:**
 - **Consequences:**
 
+### ADR-015 · Verify the book and benchmark together (#53)
+
+Accepted December 13, 2026 for paper research. A missing NO ask in the fixture turned a 7¢ edge into 13¢ when the engine complemented the YES ask. A strike also passed as independent index data. This decision supersedes the source-name shortcut in ADR-008/009 for new evidence.
+
+A single KXBTC15M snapshot must prove its ticker, explicit window, quote time, receipt, opposing bid and bilateral size. Derive each missing ask from the opposing bid, preserving the observed versus derived distinction. Reject conflicting sides, zero or negative spreads and missing times. Later depth companions cannot establish an earlier price.
+
+Only an authenticated current BRTI value with a matching instrument, timestamp and receipt qualifies as independent index evidence. Ignore target and payout fields. Keep diagnostic calculations isolated from production eligibility. The monitor and Python consumers validate the report at its original cutoff. Repeated observations count once and conflicting values for the same identity are excluded. Previously frozen studies keep their original definitions. No deployment, trading permission, clock change or new trial.
+
 ### ADR-014 · Observe forward research through published exports
 
 December 13, 2026 · #51

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -51,6 +52,7 @@ class ParsedKxbtc15mMarket:
     mapping_confidence: float
     parse_warnings: list[str] = field(default_factory=list)
     raw: dict[str, Any] | None = None
+    explicit_window: bool = False
 
 
 def _parse_iso_dt(value: str | None) -> datetime | None:
@@ -67,7 +69,10 @@ def _parse_iso_dt(value: str | None) -> datetime | None:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=UTC)
-    return dt.astimezone(UTC)
+    try:
+        return dt.astimezone(UTC)
+    except OverflowError:
+        return None
 
 
 def _strike_from_ticker(ticker: str) -> float | None:
@@ -82,7 +87,7 @@ def _strike_from_ticker(ticker: str) -> float | None:
 
 def _strike_from_text(*texts: str | None) -> float | None:
     for text in texts:
-        if not text:
+        if not isinstance(text, str) or not text:
             continue
         m = TARGET_IN_TITLE_RE.search(text)
         if m:
@@ -122,7 +127,7 @@ def _slot_open_close_from_ticker(ticker: str) -> tuple[datetime | None, datetime
 def is_kxbtc15m_market(market: NormalizedMarket | dict[str, Any]) -> bool:
     if isinstance(market, NormalizedMarket):
         ticker = market.ticker
-        event = market.event_ticker or ""
+        event = str(market.event_ticker or "")
         raw = market.raw or {}
     else:
         ticker = str(market.get("ticker") or "")
@@ -156,8 +161,10 @@ def parse_kxbtc15m_market(
                 try:
                     target = float(raw[key])
                     break
-                except (TypeError, ValueError):
+                except (TypeError, ValueError, OverflowError):
                     continue
+    if target is not None and (not math.isfinite(target) or target <= 0):
+        target = None
     conf = 0.55
     if target is not None:
         conf = 0.85
@@ -195,6 +202,7 @@ def parse_kxbtc15m_market(
         mapping_confidence=conf,
         parse_warnings=warnings,
         raw=raw,
+        explicit_window=bool(raw.get("open_time") and raw.get("close_time")),
     )
 
 

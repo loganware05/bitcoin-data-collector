@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- BTC / 15 paper decisions now reconstruct missing asks only from qualifying opposing bids. Unsupported snapshots abstain. A strike, payout or claimed source alone cannot count toward verified research days (#53).
+
 ### Added
 - BTC / 15 now monitors three forward paper strategies in Connected Paper results, with per-strategy history, coverage and freshness indicators (#51).
 - KXBTC15M live settlement label harvester + 15m LaunchAgent (`kxbtc15m-labels`)

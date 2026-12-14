@@ -4,6 +4,10 @@
 
 Bitcoin / Kalshi data collector and hourly event scanner: maps BTC price markets, scores fair value, and emits BUY YES / BUY NO / NO TRADE recommendations. Also includes a dedicated **KXBTC15M** 15-minute decision engine (paper-only; live denied).
 
+## KXBTC15M input integrity
+
+ADR-015 and issue #53 define the version-one decision inputs. `kxbtc15m_quotes.py` validates one quote snapshot. `kxbtc15m_index_provider.py` verifies current BRTI observations. `kxbtc15m_evidence.py` checks persisted observations for readiness and Phase B. The running observer and original study artifacts are independent. A generic market update time cannot establish quote freshness. No activation or new collection has been approved.
+
 ## Paper terminal
 
 `terminal/` contains the BTC / 15 React app and Express server. Local Connected mode is an opt-in, loopback-only reader of the existing KXBTC15M monitor files. Run `npm --prefix terminal run collector` after `npm --prefix terminal ci`. The server also reads public Coinbase and Kalshi data for display when the active contract is known. Set `BTC15_OFFLINE=1` to disable external reads. Replay reads matched historical depth sidecars on demand. While online, the local server tracks simulated fills and finalized settlements in a private SQLite ledger. Set `BTC15_PAPER_TRACKER=0` to pause. The Python monitor, schedules, daily strategies and both paper clocks remain independent. See [terminal documentation](terminal/README.md).
