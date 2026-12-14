@@ -1,3 +1,4 @@
+import { parseResearch } from './research';
 import { parseBooks, visibleBooks } from './depth';
 import { parseUtcMs } from './clock';
 import { deduplicateTrades } from './trades';
@@ -249,6 +250,7 @@ export function parseImportedContent(params: {
     };
   }
 
+  let research: ReplayBundle['research'];
   let rawDecisions: unknown[] = [];
   let rawCandles: unknown[] = [];
   let rawBooks: unknown[] = [];
@@ -265,6 +267,10 @@ export function parseImportedContent(params: {
       rawDecisions = parsed;
     } else if (parsed && typeof parsed === 'object') {
       const obj = parsed as Record<string, unknown>;
+      if (obj.research) {
+        try { research = parseResearch(obj.research); }
+        catch { warnings.push('Research attachment ignored.'); }
+      }
       if (obj.approved_for_execution === true) {
         rawDecisions = [obj];
       } else if (obj.schema_version === 'btc15.window_export.v1') {
@@ -418,6 +424,7 @@ export function parseImportedContent(params: {
   const books = parseBooks(rawBooks, decisions);
   if (books.length < rawBooks.length) warnings.push('Skipped invalid, unmatched or duplicate depth records.');
   const bundle: ReplayBundle = {
+    ...(research && {research}),
     books,
     schema_version: 'btc15.bundle.v1',
     provenance: 'imported',

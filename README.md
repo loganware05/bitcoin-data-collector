@@ -666,3 +666,7 @@ Run `python3 kxbtc15m_indicators.py "$PRIVATE_ARCHIVE" --as-of "$UTC_CUTOFF"` on
 ### BTC / 15 optional market context
 
 The [offline market context guide](.agent/evidence/btc15-market-context/README.md) covers closing averages, taker flow, book liquidity and anchored Coinbase VWAP. The existing indicator CLI and live services are unchanged.
+
+### BTC / 15 Signal Research
+
+The [read-only dashboard](.agent/evidence/btc15-signal-panel/README.md) is opt-in on the loopback collector. It aligns BTC, target, anchored VWAP, YES midpoint, model probability and 60-second divergence. No capture or order actions are available from the panel.
