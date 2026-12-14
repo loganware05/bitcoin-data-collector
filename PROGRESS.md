@@ -82,3 +82,6 @@ P1 of issue #41 registers 192 quarter-hours to measure verified index/book cover
 ## December 12 · P1 capture verdict
 
 P1 missed the coverage and bilateral-depth gates. It covered 175 of 192 windows and found bilateral depth in 7,544 of 8,066 paired samples. Eight missing windows contained expired-contract observations; nine overlapped host sleep. The original monitor is restored and producing verified ticks. P2 remains pending. [Captain packet](.agent/evidence/kxbtc15m-depth/CAPTAIN_PACKET.md)
+
+### 2026-12-14 · BTC / 15 PR 2
+PR 1 merged at 0400039. Captain approved #55. Added opt-in capture, replay, offline protocol tests and coverage reporting. Historical P1 still failed at 175/192 windows and 7,544/8,066 bilateral pairs. Live compatibility, host wakefulness and a fresh P1 remain pending.

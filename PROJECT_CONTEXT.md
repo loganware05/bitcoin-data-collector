@@ -46,3 +46,6 @@ forecast confidence, live label floors. Live money DENIED. Standing next steps
 Default GitHub branch `cursor/kalshi-live-decision-system` carries NorthStar
 harness + Kalshi hourly scanner. Live execution authority remains DENIED until
 Captain written approval after readiness gates pass.
+
+### BTC15 research boundary
+Issue #55 adds a standalone archive and replay CLI. No browser, live observer, decision, execution, ledger or clock integration. The schema and rollout boundary are documented in [.agent/evidence/btc15-capture-replay](.agent/evidence/btc15-capture-replay/README.md).

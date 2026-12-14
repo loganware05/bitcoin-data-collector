@@ -654,3 +654,7 @@ Default fusion weights: **55% rule / 45% ML**. Minimum edge: **3%**, minimum con
 ## License
 
 Add your license here.
+
+### BTC / 15 research archive · v1
+
+[Capture and replay guide](.agent/evidence/btc15-capture-replay/README.md). The independent CLI is disabled by default. No trial has started. The December P1 result remains below both thresholds.

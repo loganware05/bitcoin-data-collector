@@ -263,3 +263,6 @@ npm --prefix terminal audit
 Run both isolated browser profiles in the paper terminal section. Use the documented CHROMIUM_PATH setting if the bundled browser cannot launch. The tests use a temporary state directory and stubbed public responses. Never run daily wrappers against operator data for these checks.
 
 Verify the complete, single omission and double omission examples with the original bid prices and a qualifying timestamped book. At 39% YES expect 54¢/52¢ asks, 6¢ spread, −17¢/+7¢ modeled edges and NO TRADE. Fixture inputs always remain unverified. Verify an equal target and authenticated mock index can qualify, then corrupt the receipt, source or evidence flag. Both downstream consumers must exclude the invalid row. See [the validation record](.agent/evidence/btc15-signal-integrity/README.md).
+
+### BTC15 research
+Install requirements.txt and requirements-btc15-research.txt in the test environment. Run `python3 -m pytest tests/test_btc15_research.py -q` for offline capture and replay fixtures. The full suite uses `python3 -m pytest tests/ -q`. No credentials or live trial required.

@@ -46,3 +46,6 @@
 - ADR-003 staging also caches recent snapshots (`BTC_KALSHI_SNAPSHOT_CACHE_DAYS`, default 21)
 
 ### Fixed
+
+### 2026-12-14 · #55
+Added opt-in KXBTC15M research capture, point-in-time replay and 48-hour P1 coverage reports. No change to active services.

@@ -185,3 +185,6 @@ Accepted December 12, 2026 for #43. Keep BTC / 15 under `terminal/`. Its Express
 - **Context:** Dual-floor Phase A needs edge-eligible ticks; open market payloads lack live BRTI; spot proxy must not be mislabeled.
 - **Decision:** Sign Kalshi Trade API requests; fetch `GET /cfbenchmarks/values?id=BRTI`; label `cf_benchmarks`; soft-fail to spot cascade without creds. Harvest public finalized `expiration_value` for labels independently.
 - **Consequences:** Label floor can clear immediately; edge days require Captain-installed API key + CF entitlement. No live orders.
+
+### 2026-12-14 · #55
+Keep the BTC15 archive isolated from every running observer. Use signed read-only market data and causal UTC replay. Count only verified index receipts followed within five seconds by a book in the same uninterrupted session. Require separate Captain authorization for a fresh 48-hour trial.
