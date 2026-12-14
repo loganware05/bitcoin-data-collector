@@ -85,3 +85,6 @@ P1 missed the coverage and bilateral-depth gates. It covered 175 of 192 windows 
 
 ### 2026-12-14 · BTC / 15 PR 2
 PR 1 merged at 0400039. Captain approved #55. Added opt-in capture, replay, offline protocol tests and coverage reporting. Historical P1 still failed at 175/192 windows and 7,544/8,066 bilateral pairs. Live compatibility, host wakefulness and a fresh P1 remain pending.
+
+### 2026-12-14 · BTC / 15 PR 3
+PR 2 merged at 42b9007. Captain approved PR 3. Issue #57 adds offline probability divergence and volatility-adjusted target distance. Predictive value, a new P1 trial, closing-average accounting and deployment remain pending.

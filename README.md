@@ -658,3 +658,7 @@ Add your license here.
 ### BTC / 15 research archive · v1
 
 [Capture and replay guide](.agent/evidence/btc15-capture-replay/README.md). The independent CLI is disabled by default. No trial has started. The December P1 result remains below both thresholds.
+
+### BTC / 15 observation indicators
+
+Run `python3 kxbtc15m_indicators.py "$PRIVATE_ARCHIVE" --as-of "$UTC_CUTOFF"` on a stopped v1 archive. The [indicator guide](.agent/evidence/btc15-repricing-distance/README.md) explains the signed 60-second gap, both distance estimates and missing values. No trading recommendation is produced.

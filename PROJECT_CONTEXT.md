@@ -49,3 +49,6 @@ Captain written approval after readiness gates pass.
 
 ### BTC15 research boundary
 Issue #55 adds a standalone archive and replay CLI. No browser, live observer, decision, execution, ledger or clock integration. The schema and rollout boundary are documented in [.agent/evidence/btc15-capture-replay](.agent/evidence/btc15-capture-replay/README.md).
+
+### BTC15 observation features
+The standalone kxbtc15m_indicators.py reads a stopped v1 journal. The feature schema is btc15-indicators-v1. Keep the active observer, tracker, clocks, browser and execution independent of it.

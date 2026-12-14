@@ -188,3 +188,6 @@ Accepted December 12, 2026 for #43. Keep BTC / 15 under `terminal/`. Its Express
 
 ### 2026-12-14 · #55
 Keep the BTC15 archive isolated from every running observer. Use signed read-only market data and causal UTC replay. Count only verified index receipts followed within five seconds by a book in the same uninterrupted session. Require separate Captain authorization for a fresh 48-hour trial.
+
+### 2026-12-14 · #57
+Use backward receipt matching at two cutoffs for observation-only repricing. Retain the BTC-only settlement model and compare normalized distances at 55% and trailing realized volatility. No model training, trade direction, live collection or changes to decision inputs.
