@@ -55,3 +55,6 @@ The standalone kxbtc15m_indicators.py reads a stopped v1 journal. The feature sc
 
 ### BTC15 context
 kxbtc15m_context.py adds context_v1 to an offline PR 3 report. Supplemental evidence is private, operator-supplied and tied to a journal run, contract and cutoff. No live integration.
+
+### Signal Research panel
+The collector advertises /research only with BTC15_RESEARCH=1. The local export path stays server-side. Demo uses synthetic history. Replay uses its own optional research attachment. Paper tracking and Forward experiment remain independent.

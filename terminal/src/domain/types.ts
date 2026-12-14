@@ -197,6 +197,7 @@ export interface WindowOutcomeRecord {
 }
 
 export interface ReplayBundle {
+  research?: import('./research').Research;
   schema_version: string;
   provenance: RecordProvenance;
   label: string;

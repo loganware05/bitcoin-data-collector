@@ -55,3 +55,6 @@ Added read-only BTC15 gap60 and normalized distance estimates with explicit timi
 
 ### 2026-12-14 · #59
 Added a standalone offline BTC15 market context reader with four optional indicators and per-feature validity reasons.
+
+### 2026-12-14 · #61
+Added the optional BTC / 15 Signal Research panel, aligned charts, point-in-time replay and outcome comparison display.

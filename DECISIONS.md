@@ -194,3 +194,6 @@ Use backward receipt matching at two cutoffs for observation-only repricing. Ret
 
 ### 2026-12-14 · #59
 Treat a missing print or grid observation as unknown. Require timestamped supplemental evidence for inputs the v1 journal cannot establish. Only unrounded equal-weight grids are supported. Keep signed taker flow, displayed depth and Coinbase spot distinct. No trader attribution or order actions.
+
+### 2026-12-14 · #61
+Keep research off by default. Read one server-selected file with bounded size and a projected response. Match ticker, target, UTC window and cutoff on every render. Exclude future outcomes. Report missing input explicitly. Never use the observer ledger, tracker, bounded display tape or browser as a source of research features.

@@ -15,6 +15,8 @@ import { useTerminalStore } from './state/useTerminalStore';
 
 const CandleChart = lazy(async () => ({ default: (await import('./components/CandleChart')).CandleChart }));
 
+const SignalResearch = lazy(async () => ({ default: (await import('./components/SignalResearch')).SignalResearch }));
+
 export default function App() {
   const store = useTerminalStore();
   const { snapshot } = store;
@@ -143,6 +145,14 @@ export default function App() {
 
       {/* Main Content Area: ~70/30 Chart & Decision Split on Desktop, Stacked below 900px */}
       <main className="flex-1 p-3 sm:p-3.5 space-y-3 max-w-[1680px] w-full mx-auto">
+        {store.bridgeStatus.localCollector && store.bridgeStatus.allowedEndpoints.includes('/research') && (
+          <Suspense fallback={null}>
+            <SignalResearch clock={snapshot.clockMs} active={snapshot.evaluated.raw}
+              mode={store.view === 'replay' ? 'replay' : store.dataMode}
+              rows={snapshot.allVisibleDecisions} synthetic={snapshot.provenance === 'demo'}
+              replay={store.activeReplayBundle.research} />
+          </Suspense>
+        )}
         <div className="grid grid-cols-1 min-[900px]:grid-cols-12 gap-3 items-stretch">
           <div className="min-[900px]:col-span-8 xl:col-span-8 flex flex-col">
             <Suspense fallback={<div role="status" className="p-4">Loading chart…</div>}>

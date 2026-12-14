@@ -91,3 +91,6 @@ PR 2 merged at 42b9007. Captain approved PR 3. Issue #57 adds offline probabilit
 
 ### 2026-12-14 · BTC / 15 PR 4
 PR 3 merged at 944158c. Captain approved #59. Four offline context features are independently switchable. Verified settlement grids, continuous trade coverage, benchmark access and predictive performance remain unproven. No trial started.
+
+### 2026-12-14 · BTC / 15 PR 5
+PR 4 merged at de38544. Captain approved #61. Added the opt-in loopback dashboard, coverage and timing states, aligned charts and reported comparisons. No production activation, trial or PR 6 scoring. [Evidence](.agent/evidence/btc15-signal-panel/README.md).
