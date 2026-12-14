@@ -214,10 +214,26 @@ python3 scripts/execution-gate/phase_b_kxbtc15m_paper_tick.py \
 ./scripts/execution-gate/phase_a_kxbtc15m.sh
 ```
 
-**Edge evidence:** only `kalshi_api` / `cf_benchmarks` count toward readiness.
-Operator numeric env is tagged `operator_supplied` (never mislabeled as Kalshi API).
-Spot-proxy / file-drop keep continuity but are not edge. Non-fixture Phase A dual
-floor: ≥14 edge-eligible days and ≥50 settled labels.
+**Paper input integrity (#53).** New KXBTC15M reports use `input_version=1`.
+An eligible snapshot needs a matching contract, explicit UTC window, quote timestamp
+(`quote_time`), local receipt, both bids and positive displayed size on each side.
+A bid size can also be supplied by the opposite ask size in the same snapshot.
+YES ask equals one dollar minus the best NO bid and vice versa. Derived prices,
+sizes and origins appear under `quote`. An independently timestamped BRTI value
+from the signed current-values request is required. Both observations must arrive
+by the decision within 30 seconds of their source times and within five seconds
+of one another by receipt. No later book can repair an earlier report.
+
+**Activation risk.** The ordinary market listing may omit `quote_time`. The adapter
+does not infer it from `updated_time`. Without this evidence the engine returns
+`NO TRADE` and null edges, potentially for every window. This version has been
+tested offline only. Do not enable collection or replace the observer as part of #53.
+
+Inspect `reason_codes` for input failures. Operator, spot, file and fixture values
+cannot earn verified days. Source strings alone never qualify. Legacy reports
+remain readable and excluded from new verified counts. Phase A still requires
+at least 14 eligible days and 50 settled labels. Live execution remains denied.
+See [evidence and rollback](.agent/evidence/btc15-signal-integrity/README.md).
 
 ```bash
 python3 scripts/execution-gate/kxbtc15m_validation_status.py \
@@ -327,7 +343,7 @@ For general multi-contract scanning (all `KXBTC`/`KXBTCD` markets, 12h/24h proxi
 
 Public market data and **live settlement label harvest** work without credentials.
 Signed credentials unlock CF Benchmarks **BRTI** via Kalshi’s `/cfbenchmarks/values` passthrough
-(edge-eligible `cf_benchmarks` ticks). Set in `.env` or LaunchAgent env (never commit secrets):
+(subject to the input checks above). Set in `.env` or LaunchAgent env (never commit secrets):
 
 | Variable | Description |
 |----------|-------------|

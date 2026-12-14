@@ -3,20 +3,22 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+import math
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
 
-from kalshi_client import NormalizedMarket, normalize_market
+from kalshi_client import NormalizedMarket, liquidity_score, normalize_market
 from kxbtc15m_event_parser import ParsedKxbtc15mMarket, parse_kxbtc15m_market
-from kxbtc15m_index_provider import counts_as_edge_evidence
+from kxbtc15m_evidence import VERSION, observation_id, verified
+from kxbtc15m_index_provider import SettlementIndexQuote, counts_as_edge_evidence
+from kxbtc15m_quotes import MAX_SKEW, positive, snapshot, utc
 from kxbtc15m_settlement_model import (
     SettlementIndexSource,
     SettlementModelConfig,
     estimate_p_up_settlement,
-    net_edge_no,
-    net_edge_yes,
 )
 
 Recommendation = Literal["BUY YES", "BUY NO", "NO TRADE"]
@@ -38,17 +40,13 @@ def _clamp01(x: float) -> float:
     return max(0.0, min(1.0, float(x)))
 
 
-def _spread(yes_bid: float | None, yes_ask: float | None) -> float | None:
-    if yes_bid is None or yes_ask is None:
-        return None
-    return max(0.0, yes_ask - yes_bid)
-
-
 def build_decision_report(
     *,
     market: NormalizedMarket,
     settlement_index: float | None,
     settlement_index_source: SettlementIndexSource = "unavailable",
+    market_received: datetime | None = None,
+    observation: SettlementIndexQuote | None = None,
     annualized_volatility: float | None = None,
     directional_bias: float = 0.0,
     parsed: ParsedKxbtc15mMarket | None = None,
@@ -58,15 +56,65 @@ def build_decision_report(
 ) -> dict[str, Any]:
     """Produce a KXBTC15M decision report. Missing inputs → NO TRADE."""
     cfg = cfg or Kxbtc15mDecisionConfig()
-    assert cfg.approved_for_execution is False
-    now = now or datetime.now(UTC)
-    parsed = parsed or parse_kxbtc15m_market(market, now=now)
-    reasons: list[str] = list(parsed.parse_warnings)
+    if cfg.approved_for_execution is not False:
+        raise ValueError("execution_denied")
+    now = utc(now or datetime.now(UTC))
+    canonical = parse_kxbtc15m_market(market, now=now)
+    codes = []
+    if parsed is not None and parsed != canonical:
+        codes.append("parsed_market_mismatch")
+    parsed = canonical
+    reasons = list(parsed.parse_warnings)
+    quote = None
+    try:
+        quote = snapshot(market.raw or {}, market.ticker, market_received, now)
+    except ValueError as exc:
+        codes.append(str(exc))
+    if not parsed.explicit_window or parsed.target_price is None:
+        codes.append("missing_target_or_window")
+    for key in ("floor_strike", "strike_price", "yes_strike"):
+        supplied = (market.raw or {}).get(key)
+        if supplied is not None:
+            try:
+                if positive(supplied) != positive(parsed.target_price):
+                    codes.append("conflicting_target")
+                    break
+            except ValueError:
+                codes.append("invalid_target")
+                break
+    if settlement_index is not None and (
+        type(settlement_index) not in (int, float) or not 0 < settlement_index < 1e12
+    ):
+        settlement_index = None
+    trusted = (
+        isinstance(observation, SettlementIndexQuote)
+        and counts_as_edge_evidence(observation, now=now)
+        and settlement_index == observation.value
+        and settlement_index_source == observation.source
+        and parsed.open_time_utc is not None
+        and utc(observation.observed) >= parsed.open_time_utc
+    )
+    fixture = settlement_index_source == "fixture" and observation is None
+    if not trusted and not fixture:
+        codes.append("unverified_index")
+        if settlement_index_source in ("kalshi_api", "cf_benchmarks"):
+            settlement_index_source = "unavailable"
+            settlement_index = None
+    if trusted and quote and abs(utc(observation.received) - utc(quote["received"])) > MAX_SKEW:
+        codes.append("receipt_skew")
+    if model_probability_up_override is not None and not fixture:
+        codes.append("synthetic_probability")
     model_cfg = SettlementModelConfig(fee_per_contract=cfg.fee_per_contract)
 
     model_p_up: float | None = model_probability_up_override
     drivers: list[str] = []
-    if model_p_up is None:
+    if (
+        (annualized_volatility is not None and not math.isfinite(annualized_volatility))
+        or not math.isfinite(directional_bias)
+    ):
+        codes.append("invalid_model_input")
+        model_p_up = None
+    elif model_p_up is None:
         model_p_up, drivers = estimate_p_up_settlement(
             settlement_index=settlement_index,
             target_price=parsed.target_price,
@@ -78,34 +126,34 @@ def build_decision_report(
     else:
         drivers.append("model_probability_up_override")
 
+    if (
+        type(model_p_up) not in (int, float)
+        or not 0 <= model_p_up <= 1
+        or settlement_index is None
+        or parsed.target_price is None
+    ):
+        model_p_up = None
+        codes.append("missing_or_invalid_model")
     model_p_down = None if model_p_up is None else _clamp01(1.0 - model_p_up)
-    yes_ask = market.yes_ask
-    no_ask = market.no_ask
-    if no_ask is None and yes_ask is not None:
-        no_ask = _clamp01(1.0 - yes_ask)
-    if yes_ask is None and no_ask is not None:
-        yes_ask = _clamp01(1.0 - no_ask)
-
-    yes_edge = (
-        None
-        if model_p_up is None
-        else net_edge_yes(
-            model_p_up=model_p_up,
+    yes_ask = quote["yes_ask"] if quote else market.yes_ask
+    no_ask = quote["no_ask"] if quote else market.no_ask
+    spread = quote["spread"] if quote else None
+    liq = (
+        liquidity_score(
+            yes_bid=quote["yes_bid"],
             yes_ask=yes_ask,
-            fee_per_contract=cfg.fee_per_contract,
+            volume=market.volume,
+            open_interest=market.open_interest,
         )
+        if quote
+        else None
     )
-    no_edge = (
-        None
-        if model_p_up is None
-        else net_edge_no(
-            model_p_up=model_p_up,
-            no_ask=no_ask,
-            fee_per_contract=cfg.fee_per_contract,
-        )
-    )
-    spread = _spread(market.yes_bid, market.yes_ask)
-    liq = float(market.liquidity_score)
+    yes_edge = no_edge = None
+    if not codes:
+        probability = Decimal(str(model_p_up))
+        fee = Decimal(str(cfg.fee_per_contract))
+        yes_edge = float(probability - Decimal(str(yes_ask)) - fee)
+        no_edge = float(1 - probability - Decimal(str(no_ask)) - fee)
 
     quote_factor = 1.0 if (yes_ask is not None and no_ask is not None) else 0.7
     mapping_confidence = _clamp01(0.7 * parsed.mapping_confidence + 0.3 * quote_factor)
@@ -115,7 +163,7 @@ def build_decision_report(
         forecast_confidence = 0.0
     else:
         base = 0.40
-        if counts_as_edge_evidence(settlement_index_source):
+        if trusted:
             base += 0.15
         extremity = abs(float(model_p_up) - 0.5) * 2.0  # 0..1
         # Extreme probs without calibration → lower forecast confidence
@@ -144,23 +192,13 @@ def build_decision_report(
         reasons.append("missing YES/NO ask quotes")
     if spread is not None and spread > cfg.max_spread:
         reasons.append(f"spread {spread:.4f} exceeds max {cfg.max_spread:.4f}")
-    if liq < cfg.min_liquidity_score:
+    if liq is not None and liq < cfg.min_liquidity_score:
         reasons.append(f"liquidity_score {liq:.4f} below min {cfg.min_liquidity_score:.4f}")
     if confidence < cfg.min_confidence:
-        reasons.append(
-            f"forecast_confidence {confidence:.4f} below min {cfg.min_confidence:.4f}"
-        )
+        reasons.append(f"forecast_confidence {confidence:.4f} below min {cfg.min_confidence:.4f}")
 
-    hard_block = any(
-        x in " ".join(reasons).lower()
-        for x in (
-            "missing",
-            "unavailable",
-            "awaiting",
-            "below min",
-            "exceeds max",
-        )
-    ) or model_p_up is None
+    hard_block = bool(codes or reasons)
+    reasons.extend(codes)
 
     if not hard_block and model_p_up is not None:
         buy_yes = (
@@ -170,9 +208,7 @@ def build_decision_report(
             and confidence >= cfg.min_confidence
         )
         buy_no = (
-            no_edge is not None
-            and no_edge >= cfg.min_net_edge
-            and confidence >= cfg.min_confidence
+            no_edge is not None and no_edge >= cfg.min_net_edge and confidence >= cfg.min_confidence
         )
         if buy_yes and (no_edge is None or yes_edge >= (no_edge or -1e9)):
             rec = "BUY YES"
@@ -184,13 +220,13 @@ def build_decision_report(
             reasons.append("edge below minimum threshold; defaulting to NO TRADE")
 
     if rec != "NO TRADE":
-        reasons.append(
-            "Paper recommendation only; approved_for_execution=false; live money denied"
-        )
+        reasons.append("Paper recommendation only; approved_for_execution=false; live money denied")
 
-    counts_as_edge = counts_as_edge_evidence(settlement_index_source)
-
-    return {
+    report = {
+        "input_version": VERSION,
+        "quote": quote,
+        "index_observation": asdict(observation) if trusted else None,
+        "reason_codes": codes,
         "series": parsed.series,
         "contract_ticker": parsed.contract_ticker,
         "event_ticker": parsed.event_ticker,
@@ -205,8 +241,8 @@ def build_decision_report(
         "model_probability_down": None if model_p_down is None else round(model_p_down, 6),
         "yes_ask": yes_ask,
         "no_ask": no_ask,
-        "yes_bid": market.yes_bid,
-        "no_bid": market.no_bid,
+        "yes_bid": quote["yes_bid"] if quote else market.yes_bid,
+        "no_bid": quote["no_bid"] if quote else market.no_bid,
         "yes_net_edge": None if yes_edge is None else round(yes_edge, 6),
         "no_net_edge": None if no_edge is None else round(no_edge, 6),
         "net_edge": None if net_edge is None else round(net_edge, 6),
@@ -220,9 +256,22 @@ def build_decision_report(
         "drivers": drivers,
         "fee_per_contract": cfg.fee_per_contract,
         "approved_for_execution": False,
-        "counts_as_edge_evidence": counts_as_edge,
+        "counts_as_edge_evidence": trusted and not codes,
         "timestamp": now.isoformat(),
     }
+    if report["counts_as_edge_evidence"]:
+        report["observation_id"] = observation_id(report)
+        if not verified(report):
+            report.update(
+                counts_as_edge_evidence=False,
+                recommendation="NO TRADE",
+                net_edge=None,
+                yes_net_edge=None,
+                no_net_edge=None,
+                reason="invalid_evidence",
+                reason_codes=["invalid_evidence"],
+            )
+    return report
 
 
 def decide_from_raw_market(

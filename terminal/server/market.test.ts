@@ -84,3 +84,20 @@ test('Replay hides a full candle until its close and respects millisecond trade 
   assert.equal(sliceBundleAtClock(bundle, now - 1).visibleTrades.length, 0);
   assert.equal(sliceBundleAtClock(bundle, now).visibleTrades.length, 1);
 });
+
+test('shared KXBTC15M fixed-point ladders retain best prices and fractional size', async () => {
+  const { readFileSync } = await import('node:fs');
+  const samples = JSON.parse(readFileSync(new URL(
+    '../../tests/fixtures/kxbtc15m/quote_integrity.json', import.meta.url), 'utf8'));
+  for (const sample of samples) {
+    const parsed = bookFrom({ orderbook_fp: sample }, now);
+    if (sample.blocked) {
+      assert.ok(!parsed || bookState(parsed, now) !== 'Two-sided');
+    } else {
+      assert.ok(parsed);
+      assert.equal(Number((1 - parsed.yes[0].price).toFixed(4)), sample.no);
+      assert.equal(Number((1 - parsed.no[0].price).toFixed(4)), sample.yes);
+      assert.equal(parsed.yes[0].size, Number(sample.yes_dollars[0][1]));
+    }
+  }
+});

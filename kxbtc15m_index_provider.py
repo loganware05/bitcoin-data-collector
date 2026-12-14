@@ -1,21 +1,16 @@
-"""Settlement-index acquisition with honest provenance (paper-only).
-
-Cascade (approved plan + verified-index follow-on):
-1. Explicit operator value (caller-supplied) → operator_supplied
-2. Index file drop → file_drop (cf_* keys → cf_benchmarks)
-3. CF Benchmarks BRTI via Kalshi passthrough → cf_benchmarks
-4. Kalshi market / event metadata fields when present → kalshi_api
-5. Spot proxy (env or latest snapshot) → exchange_spot_proxy
-6. Else unavailable
-"""
+"""Only independently timestamped signed BRTI observations can verify an index."""
 
 from __future__ import annotations
 
 import json
+import math
 import os
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+
+from kxbtc15m_quotes import MAX_AGE, positive, utc
 
 SettlementIndexSource = Literal[
     "cf_benchmarks",
@@ -28,7 +23,7 @@ SettlementIndexSource = Literal[
 ]
 
 # Production / readiness edge evidence (fixtures excluded unless test gate set)
-LIVE_EDGE_SOURCES = frozenset({"kalshi_api", "cf_benchmarks"})
+LIVE_EDGE_SOURCES = frozenset({"cf_benchmarks"})
 
 
 @dataclass(frozen=True)
@@ -36,41 +31,109 @@ class SettlementIndexQuote:
     value: float | None
     source: SettlementIndexSource
     detail: str = ""
+    instrument: str = ""
+    observed: str | None = None
+    received: str | None = None
 
 
-def counts_as_edge_evidence(
-    source: str,
-    *,
-    allow_fixture: bool | None = None,
-) -> bool:
-    if allow_fixture is None:
-        allow_fixture = os.environ.get("COMPASS_KXBTC15M_ALLOW_FIXTURE_EDGE", "").strip() in {
-            "1",
-            "true",
-            "TRUE",
-            "yes",
-        }
-    if source in LIVE_EDGE_SOURCES:
-        return True
-    if allow_fixture and source == "fixture":
-        return True
-    return False
+BRTI_DETAIL = "signed:/cfbenchmarks/values:BRTI:value"
+
+
+def counts_as_edge_evidence(source, *, now=None, allow_fixture=None) -> bool:
+    """The legacy fixture switch is only for isolated helper tests, never reports."""
+    if isinstance(source, str):
+        if allow_fixture is None:
+            allow_fixture = os.environ.get("COMPASS_KXBTC15M_ALLOW_FIXTURE_EDGE", "").lower() in {
+                "1",
+                "true",
+                "yes",
+            }
+        return source == "fixture" and bool(allow_fixture)
+    if not isinstance(source, SettlementIndexQuote) or now is None:
+        return False
+    try:
+        observed, received = utc(source.observed), utc(source.received)
+        return (
+            source.source == "cf_benchmarks"
+            and source.instrument == "BRTI"
+            and source.detail == BRTI_DETAIL
+            and _parse_float(source.value) is not None
+            and observed <= received <= utc(now) <= observed + MAX_AGE
+        )
+    except (ValueError, OverflowError):
+        return False
+
+
+def signed_brti(data, received: datetime) -> SettlementIndexQuote:
+    """Parse the response to the client's signed, current BRTI request only."""
+    try:
+        received = utc(received)
+        body = data["data"]
+        rows = body["payload"]
+        if body.get("success") is False or data.get("success") is False:
+            raise ValueError
+        if not isinstance(rows, list):
+            rows = [rows]
+        samples = {}
+        for row in rows:
+            for obj in (data, body, row):
+                if not isinstance(obj, dict) or any(
+                    obj.get(k, "BRTI") != "BRTI" for k in ("id", "instrument", "index_id", "symbol")
+                ):
+                    raise ValueError
+                if any(
+                    k in obj for k in ("history", "revision", "settlement_value", "expiration_value")
+                ):
+                    raise ValueError
+            if (
+                row.get("type", "value") != "value"
+                or any(
+                    k in row
+                    for k in ("avg_60s", "average_60s", "avg60s", "last_60s_windowed_average_15min")
+                )
+                or not any(
+                    obj.get("id") == "BRTI" or obj.get("instrument") == "BRTI"
+                    for obj in (row, body, data)
+                )
+            ):
+                raise ValueError
+            t = row["time"]
+            if type(t) in (int, float):
+                t = datetime.fromtimestamp(t / 1000 if t >= 10**11 else t, UTC)
+            observed = utc(t)
+            price = positive(row["value"])
+            if observed > received or samples.setdefault(observed, price) != price:
+                raise ValueError
+        latest = max(samples)
+        q = SettlementIndexQuote(
+            float(samples[latest]),
+            "cf_benchmarks",
+            BRTI_DETAIL,
+            "BRTI",
+            latest.isoformat(),
+            received.isoformat(),
+        )
+        if counts_as_edge_evidence(q, now=received):
+            return q
+    except (KeyError, TypeError, ValueError, OverflowError, OSError):
+        pass
+    return SettlementIndexQuote(None, "unavailable", "invalid_brti_observation")
 
 
 def _parse_float(value: Any) -> float | None:
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     try:
         v = float(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
-    if v <= 0:
+    if not math.isfinite(v) or v <= 0:
         return None
     return v
 
 
 def from_operator_value(value: float | None) -> SettlementIndexQuote:
-    if value is None:
+    if _parse_float(value) is None:
         return SettlementIndexQuote(None, "unavailable", "no operator value")
     return SettlementIndexQuote(float(value), "operator_supplied", "env_or_cli_numeric")
 
@@ -80,42 +143,20 @@ def from_index_file(path: Path | None) -> SettlementIndexQuote:
         return SettlementIndexQuote(None, "unavailable", "index_file_missing")
     try:
         raw = json.loads(path.read_text())
-    except (OSError, json.JSONDecodeError) as exc:
-        return SettlementIndexQuote(None, "unavailable", f"index_file_error:{exc}")
+    except (OSError, ValueError):
+        return SettlementIndexQuote(None, "unavailable", "index_file_error")
     if isinstance(raw, (int, float)):
         v = _parse_float(raw)
-        return SettlementIndexQuote(v, "file_drop" if v else "unavailable", str(path))
+        return SettlementIndexQuote(v, "file_drop" if v else "unavailable", "index_file")
     for key in ("settlement_index", "cf_benchmarks_index", "index", "value", "price"):
         v = _parse_float(raw.get(key) if isinstance(raw, dict) else None)
         if v is not None:
-            src: SettlementIndexSource = (
-                "cf_benchmarks" if "cf" in key.lower() else "file_drop"
-            )
-            return SettlementIndexQuote(v, src, f"file:{path.name}:{key}")
-    return SettlementIndexQuote(None, "unavailable", f"index_file_no_value:{path}")
+            return SettlementIndexQuote(v, "file_drop", "index_file")
+    return SettlementIndexQuote(None, "unavailable", "index_file_no_value")
 
 
 def from_kalshi_market_raw(raw: dict[str, Any] | None) -> SettlementIndexQuote:
-    """Pull settlement-like fields from a Kalshi market payload when present."""
-    if not raw:
-        return SettlementIndexQuote(None, "unavailable", "no_market_raw")
-    for key in (
-        "settlement_value",
-        "floor_strike",
-        "cap_strike",
-        "yes_ask_dollars",  # not an index — skip below
-    ):
-        if key == "yes_ask_dollars":
-            continue
-        v = _parse_float(raw.get(key))
-        # floor/cap are strikes, not index — only settlement_value counts as kalshi
-        if key == "settlement_value" and v is not None:
-            return SettlementIndexQuote(v, "kalshi_api", "market.settlement_value")
-    # Some payloads nest index hints under functional_strike / custom_strike
-    for key in ("functional_strike", "strike_price", "custom_strike"):
-        v = _parse_float(raw.get(key))
-        if v is not None and v > 1000:  # crude BTC-level filter
-            return SettlementIndexQuote(v, "kalshi_api", f"market.{key}")
+    # Targets, payouts and expirations must never be used as observations.
     return SettlementIndexQuote(None, "unavailable", "no_kalshi_index_fields")
 
 
@@ -191,6 +232,7 @@ def resolve_index_cascade(
     *,
     operator_value: float | None = None,
     index_file: Path | None = None,
+    observation: SettlementIndexQuote | None = None,
     cf_brti_value: float | None = None,
     cf_brti_detail: str = "cf_brti",
     market_raw: dict[str, Any] | None = None,
@@ -201,9 +243,8 @@ def resolve_index_cascade(
     steps = [
         from_operator_value(operator_value) if operator_value is not None else None,
         from_index_file(index_file) if index_file is not None else None,
-        from_cf_brti(cf_brti_value, detail=cf_brti_detail)
-        if cf_brti_value is not None
-        else None,
+        observation,
+        from_cf_brti(cf_brti_value, detail=cf_brti_detail) if cf_brti_value is not None else None,
         from_kalshi_market_raw(market_raw),
         from_spot_proxy(spot_proxy) if spot_proxy is not None else None,
         from_latest_snapshot(snapshots_dir),

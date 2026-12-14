@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import UTC, datetime, timedelta
 import json
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ from kalshi_client import (  # noqa: E402
 from kxbtc15m_index_provider import (  # noqa: E402
     counts_as_edge_evidence,
     resolve_index_cascade,
+    signed_brti,
 )
 from kxbtc15m_live_labels import harvest_settled_labels, market_to_label_row  # noqa: E402
 
@@ -36,7 +38,12 @@ def test_cascade_prefers_cf_brti_over_spot():
     q = resolve_index_cascade(cf_brti_value=65000.0, spot_proxy=64000.0)
     assert q.source == "cf_benchmarks"
     assert q.value == 65000.0
-    assert counts_as_edge_evidence(q.source) is True
+    assert counts_as_edge_evidence(q.source) is False
+    now = datetime.now(UTC)
+    observation = signed_brti({"data": {"payload": [{"id": "BRTI", "time": now.isoformat(),
+                                                     "value": 65000}]}}, now)
+    q = resolve_index_cascade(observation=observation, spot_proxy=64000)
+    assert q == observation and counts_as_edge_evidence(q, now=now) is True
 
 
 def test_cascade_spot_still_not_edge():
@@ -120,7 +127,7 @@ def test_fetch_cf_brti_mocked_passthrough(monkeypatch, tmp_path: Path):
         assert path == "/cfbenchmarks/values"
         assert signed is True
         assert params == {"id": "BRTI"}
-        return {"data": {"payload": {"value": 65555.5}}}
+        return {"data": {"payload": {"value": 65555.5, "id": "BRTI", "time": datetime.now(UTC).isoformat()}}}
 
     monkeypatch.setattr(client, "_get", fake_get)
     value, source, detail = client.fetch_cf_brti()
@@ -163,3 +170,38 @@ def test_labels_shell_syntax():
     script = ROOT / "scripts" / "verdant" / "kxbtc15m_labels.sh"
     proc = subprocess.run(["bash", "-n", str(script)], capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr
+
+
+def test_brti_requires_identity_timestamp_and_current_value():
+    now = datetime(2026, 11, 14, 15, 20, tzinfo=UTC)
+    row = dict(id="BRTI", time=now.isoformat(), value="65586.65")
+    def parse(*rows):
+        return signed_brti({"data": {"payload": list(rows)}}, now)
+    first = dict(row, time=(now - timedelta(seconds=3)).timestamp() * 1000, value=65000)
+    assert parse(row, first, row).value == 65586.65
+    for patch in (dict(time=None), dict(id="OTHER"), dict(value=True), dict(value="NaN"),
+                  dict(type="average"), dict(value=None, avg_60s=65000), dict(revision=1),
+                  dict(time=now.timestamp() + 1), dict(time=now.timestamp() - 31)):
+        assert parse({**row, **patch}).value is None
+    assert parse(row, dict(row, value=65000)).value is None
+    assert not counts_as_edge_evidence(parse(row), now=now + timedelta(seconds=31))
+    assert not counts_as_edge_evidence(parse(row), now=now - timedelta(seconds=1))
+
+
+def test_untrusted_endpoint_or_failed_request_never_exposes_details(monkeypatch):
+    from kalshi_client import KalshiClientConfig
+    from unittest.mock import Mock
+
+    client = object.__new__(KalshiClient)
+    client.api_key_id = "test-id"
+    client.authenticated = True
+    client._private_key = object()
+    client.cfg = KalshiClientConfig(base_url="https://invalid.example/trade-api/v2")
+    request = Mock(side_effect=RuntimeError("private request context"))
+    monkeypatch.setattr(client, "_get", request)
+    assert client.fetch_cf_brti_observation().value is None
+    request.assert_not_called()
+    client.cfg = KalshiClientConfig()
+    failed = client.fetch_cf_brti_observation()
+    assert failed.value is None and "private" not in failed.detail
+    assert client.cf_brti_source_time is None

@@ -171,3 +171,20 @@ test('offline and custom sources are isolated, unsafe ledger paths rejected, GET
   assert.equal(data.positions.length, 1);
   assert.ok(!JSON.stringify(data).includes(dir));
 });
+
+test('shared Python snapshots use the opposing bid on each side', async () => {
+  const { bookFrom } = await import('./market.ts');
+  const { readFileSync } = await import('node:fs');
+  const cases = JSON.parse(readFileSync(new URL(
+    '../../tests/fixtures/kxbtc15m/quote_integrity.json', import.meta.url), 'utf8'));
+  const down = { ...decision, recommendation: 'BUY NO' as const, model_probability_up: .33,
+    model_probability_down: .67, no_net_edge: .22 };
+  for (const sample of cases) {
+    const parsed = bookFrom({ orderbook_fp: sample }, ts);
+    for (const [report, expected] of [[decision, sample.yes], [down, sample.no]] as const) {
+      const entry = parsed && attempt(report, parsed, ts);
+      if (sample.blocked) assert.equal(entry, null);
+      else assert.equal(entry?.price, expected);
+    }
+  }
+});

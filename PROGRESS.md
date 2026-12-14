@@ -1,5 +1,11 @@
 # Progress
 
+## December 14 · BTC / 15 input integrity for #53
+
+The approved first milestone adds strict quote, BRTI and consumer validation. Offline checks reproduce the original defects and verify corrected behavior. The existing feed may provide no usable quote timestamp. Keep activation and collection on hold pending independent feed evidence. Research PRs 2–6 remain proposals. The terminal tracker, both clocks, hourly scanner and current observer continue independently.
+
+[Validation and rollback](.agent/evidence/btc15-signal-integrity/README.md)
+
 ## December 13 · BTC / 15 forward experiment for #51
 
 Connected Paper results now compares Original momentum, 3–8 minutes left and Signal-price cap. The read-only view includes coverage, freshness, signals, fills, missed attempts, outcomes and separate realized net curves. The tracker and benchmark remain available alongside the experiment.

@@ -48,7 +48,17 @@ def test_counts_as_edge_evidence_by_source(monkeypatch):
         model_probability_up_override=0.7,
         now=now,
     )
-    assert live["counts_as_edge_evidence"] is True
+    assert live["counts_as_edge_evidence"] is False
+    assert live["recommendation"] == "NO TRADE"
+    from kxbtc15m_index_provider import signed_brti
+    quote = signed_brti({"data": {"payload": {"id": "BRTI", "value": 65620,
+                                              "time": now.isoformat()}}}, now)
+    verified = decide_from_raw_market(
+        dict(pack["markets"][0], quote_time=now.isoformat(), yes_bid_size_fp=5, yes_ask_size_fp=5),
+        now=now, market_received=now, settlement_index=quote.value,
+        settlement_index_source=quote.source, observation=quote,
+    )
+    assert verified["counts_as_edge_evidence"] is True
 
 
 def test_daily_wrapper_soft_skip(tmp_path: Path):

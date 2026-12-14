@@ -15,14 +15,11 @@ from pathlib import Path
 from typing import Any
 
 from kalshi_client import KalshiClient, NormalizedMarket
-from kxbtc15m_depth import atomic_json, capture
 from kxbtc15m_decision_engine import Kxbtc15mDecisionConfig, build_decision_report
+from kxbtc15m_depth import atomic_json, capture
 from kxbtc15m_event_parser import is_kxbtc15m_market
-from kxbtc15m_index_provider import (
-    SettlementIndexQuote,
-    counts_as_edge_evidence,
-    resolve_index_cascade,
-)
+from kxbtc15m_evidence import VERSION, unique_verified
+from kxbtc15m_index_provider import resolve_index_cascade
 
 logger = logging.getLogger(__name__)
 
@@ -50,14 +47,9 @@ def resolve_settlement_index(
     cf_brti_value: float | None = None,
     cf_brti_detail: str = "cf_brti",
 ) -> tuple[float | None, str]:
-    """Backward-compatible wrapper with honest provenance.
-
-    Explicit numeric values are NEVER labeled kalshi_api unless explicit_source says so.
-    """
-    if explicit is not None and explicit_source:
-        return explicit, explicit_source
+    """Explicit numbers retain operator provenance regardless of claimed source."""
     quote = resolve_index_cascade(
-        operator_value=explicit if explicit_source in (None, "operator_supplied") else None,
+        operator_value=explicit,
         index_file=index_file,
         cf_brti_value=cf_brti_value,
         cf_brti_detail=cf_brti_detail,
@@ -65,9 +57,6 @@ def resolve_settlement_index(
         spot_proxy=spot_proxy,
         snapshots_dir=snapshots_dir,
     )
-    if explicit is not None and quote.source == "unavailable":
-        # Caller passed a number without cascade hit — operator_supplied
-        return explicit, "operator_supplied"
     return quote.value, quote.source
 
 
@@ -86,10 +75,8 @@ def monitor_once(
     """Fetch KXBTC15M markets once and write decision ticks."""
     cfg = cfg or Kxbtc15mDecisionConfig()
     output_dir.mkdir(parents=True, exist_ok=True)
-    market_start = time.monotonic()
     result = client.fetch_kxbtc15m_markets()
     market_received = datetime.now(UTC)
-    market_ms = round((time.monotonic() - market_start) * 1000, 2)
     reports: list[dict[str, Any]] = []
     ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
 
@@ -99,46 +86,48 @@ def monitor_once(
 
     # One CF BRTI fetch per tick (soft-fail when unauthenticated / entitlement missing).
     index_start = time.monotonic()
-    cf_value, cf_source, cf_detail = client.fetch_cf_brti()
-    index_received = datetime.now(UTC)
+    cf = client.fetch_cf_brti_observation()
     index_ms = round((time.monotonic() - index_start) * 1000, 2)
-    cf_brti_value = cf_value if cf_source == "cf_benchmarks" else None
-    if cf_source != "cf_benchmarks" and cf_detail not in {"cf_brti_auth_missing"}:
-        # Surface non-auth soft-failures on the tick envelope via warnings.
-        if cf_detail and cf_detail not in result.warnings:
-            result.warnings.append(cf_detail)
+    if cf.value is None and cf.detail != "cf_brti_auth_missing":
+        result.warnings.append(cf.detail)
 
-    tick_sources: list[str] = []
+    index = resolve_index_cascade(
+        operator_value=settlement_index,
+        index_file=index_file,
+        observation=cf,
+        spot_proxy=spot_proxy,
+        snapshots_dir=snapshots_dir,
+    )
     for market in markets:
-        index, source = resolve_settlement_index(
-            explicit=settlement_index,
-            explicit_source=settlement_index_source,
-            spot_proxy=spot_proxy,
-            index_file=index_file,
-            market_raw=market.raw,
-            snapshots_dir=snapshots_dir,
-            cf_brti_value=cf_brti_value,
-            cf_brti_detail=cf_detail,
-        )
-        tick_sources.append(source)
         report = build_decision_report(
             market=market,
-            settlement_index=index,
-            settlement_index_source=source,  # type: ignore[arg-type]
+            settlement_index=index.value,
+            settlement_index_source=index.source,
+            observation=index,
+            market_received=market_received,
+            now=datetime.now(UTC),
             annualized_volatility=annualized_volatility,
             cfg=cfg,
         )
-        report["counts_as_edge_evidence"] = counts_as_edge_evidence(source)
         if result.warnings:
             report["api_warnings"] = list(result.warnings)
         reports.append(report)
 
-    # Aggregate source for tick envelope (first / majority)
-    source = tick_sources[0] if tick_sources else "unavailable"
-    if settlement_index is not None and settlement_index_source:
-        source = settlement_index_source
+    # Never resolve competing current contracts by list order.
+    if len(reports) > 1:
+        for report in reports:
+            report["reason_codes"].append("ambiguous_market")
+            report.update(
+                counts_as_edge_evidence=False,
+                recommendation="NO TRADE",
+                net_edge=None,
+                yes_net_edge=None,
+                no_net_edge=None,
+                reason="ambiguous_market",
+            )
 
     out = {
+        "input_version": VERSION,
         "timestamp": _now_iso(),
         "series": "KXBTC15M",
         "api_available": result.api_available,
@@ -146,8 +135,10 @@ def monitor_once(
         "count": len(reports),
         "decisions": reports,
         "approved_for_execution": False,
-        "settlement_index_source": source,
-        "counts_as_edge_evidence": counts_as_edge_evidence(source),
+        "settlement_index_source": (
+            reports[0]["settlement_index_source"] if len(reports) == 1 else "unavailable"
+        ),
+        "counts_as_edge_evidence": len(unique_verified(reports)) == 1,
         "note": "Paper monitor tick only; live money denied; does not advance paper_buy_no_v1 clock.",
     }
     path = output_dir / f"kxbtc15m_tick_{ts}.json"
@@ -157,14 +148,14 @@ def monitor_once(
             samples = []
             for report in reports:
                 if report["settlement_index_source"] == "cf_benchmarks":
-                    receipt, duration = index_received, index_ms
-                elif report["settlement_index_source"] == "kalshi_api":
-                    receipt, duration = market_received, market_ms
+                    receipt, duration = datetime.fromisoformat(cf.received), index_ms
                 else:
                     receipt, duration = None, None
                 samples.append(capture(client, report, receipt, duration))
-            atomic_json(output_dir / "depth_v1" / path.name,
-                        {"version": 1, "decision_file": path.name, "samples": samples})
+            atomic_json(
+                output_dir / "depth_v1" / path.name,
+                {"version": 1, "decision_file": path.name, "samples": samples},
+            )
         except (OSError, ValueError, TypeError, KeyError):
             logger.exception("Companion depth capture failed after decision publication")
     logger.info("Wrote %s (%d decisions)", path, len(reports))
@@ -235,7 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             "fixture",
             "unavailable",
         ],
-        help="Honest provenance for --settlement-index (default operator_supplied)",
+        help="Legacy option. Explicit values are always operator_supplied.",
     )
     ap.add_argument("--index-file", type=Path, default=None, help="JSON file drop for index")
     ap.add_argument("--spot-proxy", type=float, default=None, help="Exchange spot used as index proxy")

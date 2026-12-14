@@ -9,9 +9,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from datetime import date
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from kxbtc15m_evidence import envelope_valid, unique_verified
+from kxbtc15m_quotes import utc
 
 
 def _load_ticks(decision_dir: Path) -> list[dict[str, Any]]:
@@ -20,10 +25,11 @@ def _load_ticks(decision_dir: Path) -> list[dict[str, Any]]:
         return rows
     for path in sorted(decision_dir.glob("kxbtc15m_tick_*.json")):
         payload = json.loads(path.read_text())
-        day = str(payload.get("timestamp") or path.stem)[:10]
+        valid = envelope_valid(payload)
         for d in payload.get("decisions") or []:
             item = dict(d)
-            item["_day"] = day
+            if not valid:
+                item["counts_as_edge_evidence"] = False
             rows.append(item)
     return rows
 
@@ -36,18 +42,16 @@ def summarize(
     min_labels: int = 50,
 ) -> dict[str, Any]:
     decisions = _load_ticks(decision_dir)
-    edge_days = {
-        d["_day"]
-        for d in decisions
-        if d.get("counts_as_edge_evidence")
-        or str(d.get("settlement_index_source") or "") in {"kalshi_api", "cf_benchmarks"}
-    }
+    eligible = unique_verified(decisions)
+    edge_days = {utc(d["timestamp"]).date() for d in eligible}
     n_labels = 0
     if labels_path and labels_path.is_file():
         payload = json.loads(labels_path.read_text())
         rows = payload.get("rows") if isinstance(payload, dict) else payload
-        n_labels = len(rows or [])
-
+        # Live label exports can contain joined rows with decision-time provenance.
+        # Keep the label floor independent of the new verified decision-day gate.
+        if isinstance(payload, dict) and payload.get("n_harvested_markets"):
+            n_labels = len(rows or [])
     edge_day_count = len(edge_days)
     phase_a_ready = edge_day_count >= min_edge_days and n_labels >= min_labels
     return {
@@ -56,6 +60,8 @@ def summarize(
         "live_money": "DENIED",
         "decision_dir": str(decision_dir),
         "n_decisions": len(decisions),
+        "unique_verified": len(eligible),
+        "excluded_or_repeated": len(decisions) - len(eligible),
         "edge_eligible_calendar_days": edge_day_count,
         "min_edge_days": min_edge_days,
         "n_settled_labels": n_labels,

@@ -53,7 +53,9 @@ def test_decision_report_buy_yes_when_edge_strong():
     pack = json.loads((FIX / "market_pack.json").read_text())
     now = datetime(2026, 11, 14, 15, 20, tzinfo=UTC)
     report = decide_from_raw_market(
-        pack["markets"][0],
+        dict(pack["markets"][0], quote_time=now.isoformat(),
+             yes_bid_size_fp="5", yes_ask_size_fp="5"),
+        market_received=now,
         settlement_index=pack["settlement_index"],
         settlement_index_source="fixture",
         annualized_volatility=0.40,
@@ -129,3 +131,17 @@ def test_build_decision_never_sets_execution_true():
         cfg=cfg,
     )
     assert report["approved_for_execution"] is False
+
+
+def test_handoff_missing_side_never_invents_an_edge():
+    pack = json.loads((FIX / "market_pack.json").read_text())
+    for omitted in (None, "yes_ask_dollars", "no_ask_dollars"):
+        raw = {k: v for k, v in pack["markets"][0].items() if k != omitted}
+        r = decide_from_raw_market(
+            raw, settlement_index=pack["settlement_index"],
+            now=datetime.fromisoformat(raw["updated_time"]), model_probability_up_override=.39,
+        )
+        assert r["recommendation"] == "NO TRADE"
+        assert r["approved_for_execution"] is r["counts_as_edge_evidence"] is False
+        assert r["yes_ask"] in (None, .54) and r["no_ask"] in (None, .52)
+        assert r["no_net_edge"] is None  # no quote time, sizes or receipt
