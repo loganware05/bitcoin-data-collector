@@ -1,0 +1,9 @@
+# BTC / 15 PR 6 · Locked paper validation
+
+**APPROVED** by the Captain on December 14, 2026, “Approve PR 6 and proceed”. Base 2bb716f after #62. Scope follows handoff §8. This authorizes offline implementation, validation and PR preparation. A new trial requires its own start decision.
+
+1. Freeze a dated, code-hashed registration before scoring. Use existing v1 journals, strict quotes, verified index and PR 3 features. Enumerate scheduled UTC contracts, primary five minutes and diagnostic ten, three and 45 seconds remaining. Preserve missing and NO TRADE rows. Match authoritative final labels and availability at each split. No split across ticks.
+2. Compare A midpoint, B independent probability, C logistic levels and D plus gap60 with identical regularization and separate calibration days. Report matched coverage, Brier D minus C, log loss, calibration bins, day-block uncertainty, stability and separate next-quote RMSE. No evidence claim from synthetic data.
+3. Simulate one five-contract full-size attempt per primary strategy, first eligible post-latency book, separate later-bid and settlement results, registered fee evidence, legacy, delayed and worse-price scenarios. Include unresolved bounds, misses, denominators, drawdown and worst loss. Keep all project gates including 14 days and 50 labels. Never authorize execution.
+4. Run offline integration, unit, regression, security and NorthStar adversarial checks. Include synthetic evidence, reproducibility instructions, limits, PR and rollback. Preserve legacy studies, observer, clocks, tracker and UI. Archive runs and revert isolated files for rollback.
+5. NorthStar btc15-locked-validation budget is 8 iterations, 2 failed cycles, 360 active minutes and no purchases. Track in .agent/budgets and stop at a limit with a report in .agent/evidence.

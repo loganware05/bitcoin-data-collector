@@ -212,3 +212,9 @@ Query params: optional `ticker` (`^[A-Z0-9-]{3,48}$`), optional integer `limit` 
   - **1m Candles:** 120s default freshness limit.
   - **Trade tape:** 300s quiet window; an inactive tape alone is marked `Quiet (OK)` and never treated as a dead connection.
 - **Window Evidence Export (`btc15.window_export.v1`):** Click **Export** in the Decision Rail, Evidence Modal, or Replay bar. The exported JSON contains provenance, active UTC clock, raw engine report, displayed recommendation, suppression reasons, eligibility metadata, and strictly non-look-ahead window candles/trades — with `credentials_included: false`. Re-importing an exported file in Replay reproduces the snapshot isolated from Demo data.
+
+### Timed paper decision
+
+In the local Connected terminal with the forward experiment enabled, turn on **3–8 minutes left** above Paper decision. The switch starts off. It replaces the primary banner with the first recorded timed YES or NO for the current contract. The observer checks 3:00 through 8:00 remaining, inclusive. The index must be within $20 of strike, strictly above and rising for YES or strictly below and falling for NO, compared with the latest eligible sample 30–55 seconds earlier.
+
+The UTC time, time left and ask describe the signal when it occurred. A missed paper fill still has a signal. The display polls every ten seconds, retains recorded signals after 3:00 until rollover while the feed is healthy, and hides them on stale or unavailable data. It depends on the existing fixed-duration observer. The metrics, plan, evidence and export below still describe the base engine. Switching views never places orders or changes either experiment. Demo, Replay and offline modes omit the switch.

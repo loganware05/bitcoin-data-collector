@@ -97,3 +97,5 @@ PR 4 merged at de38544. Captain approved #61. Added the opt-in loopback dashboar
 
 ### 2026-12-14 · BTC / 15 PR 6
 PR 5 merged at 2bb716f. Captain approved #63. Implemented and exercised the offline registration, scoring and paper comparison on synthetic journals. No non-fixture trial, production activation or change to prior gates. P1 and independent eligibility diagnostics remain outstanding. [Validation record](.agent/evidence/btc15-locked-validation/README.md).
+
+- #66 adds the opt-in timed paper decision display to the local Connected terminal. Revert the feature commit to remove it. No collector or data changes.

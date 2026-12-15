@@ -182,6 +182,7 @@ export default function App() {
 
           <div className="min-[900px]:col-span-4 xl:col-span-4 flex flex-col">
             <DecisionRail
+              experimentClock={experimentEnabled ? snapshot.clockMs : undefined}
               evaluated={snapshot.evaluated}
               provenance={snapshot.provenance}
               demoScenario={store.demoScenario}

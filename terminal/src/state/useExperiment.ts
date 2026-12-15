@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Experiment } from '../domain/experiment';
 
-// Mounted only while the local Connected experiment view is visible.
+// Mounted only while the local Connected experiment view or timed decision is visible.
 export function useExperiment() {
   const [run, setRun] = useState<Experiment | null>(null);
   const [error, setError] = useState('');

@@ -77,3 +77,25 @@ export function netHistory(trades: ExperimentTrade[]) {
   }
   return points;
 }
+
+export function timedDecision(run: Experiment | null, ticker: string, close: number, now: number) {
+  const left = close - now;
+  const open = close - windowMs;
+  if (!ticker || !Number.isFinite(left) || left <= 0 || left > windowMs) return 'No current market';
+  if (!run || experimentHealth(run, now) !== 'Observing' || run.updated > now ||
+      open < run.start || close > run.end || run.lastSample === null || run.lastSample < open) {
+    return 'Timed feed unavailable';
+  }
+  const trade = run.trades.find(t => t.arm === 'timed' && t.open === open);
+  if (trade) {
+    // The observer validates fractional seconds, then truncates UTC exports to whole seconds.
+    const remaining = close - trade.signal;
+    if (trade.ticker !== ticker || trade.signal > now || remaining < 180000 || remaining > 480000) {
+      return 'Timed signal unavailable';
+    }
+    return trade;
+  }
+  if (left > 480000) return 'Waiting for 8:00 left';
+  if (left < 180000) return 'Window closed · No signal recorded';
+  return 'Watching · No signal yet';
+}

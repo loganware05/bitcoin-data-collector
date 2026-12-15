@@ -6,7 +6,7 @@ from datetime import timedelta
 from playwright.sync_api import expect
 
 
-def publish(directory, clock, empty=False):
+def publish(directory, clock, empty=False, current_signal=False):
     def stamp(t):
         return t.strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -22,9 +22,11 @@ def publish(directory, clock, empty=False):
         for index in range(0 if empty else 5):
             opened = start + timedelta(minutes=15 * index)
             for arm in arms:
-                if index == 4 and arm == 'timed':
+                if index == 4 and arm == 'timed' and not current_signal:
                     continue
                 signal = opened + timedelta(minutes=8 if arm == 'timed' else 3)
+                if index == 4 and arm == 'timed':
+                    signal = opened + timedelta(minutes=7)
                 side = 'no' if arm == 'timed' and index in (1, 2) else 'yes'
                 outcome = ['yes', 'no', 'no', 'yes', None][index]
                 settled = stamp(opened + timedelta(minutes=15, seconds=8)) if outcome else None
@@ -42,7 +44,8 @@ def publish(directory, clock, empty=False):
                     counts['losses'] += int(net < 0)
                     counts['net'] = round((counts['net'] or 0) + net, 8)
                     counts['avg_net'] = round(counts['net'] / counts['closed'], 8)
-                out.writerow([arm, f'KXBTC15M-FIXTURE-{index}', stamp(opened), 65000, stamp(signal), side,
+                ticker = 'KXBTC15M-26NOV141530-T65586.65' if current_signal and index == 4 else f'KXBTC15M-FIXTURE-{index}'
+                out.writerow([arm, ticker, stamp(opened), 65000, stamp(signal), side,
                               0.55, status, 'above cap' if missed else None, stamp(signal + timedelta(seconds=10)),
                               stamp(signal + timedelta(seconds=11)), price, None if missed else 0.1, outcome, settled, net])
     status = dict(phase='Observing', start=stamp(start), end=stamp(start + timedelta(days=7)), updated=stamp(clock),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { experimentHealth, netHistory, summarize, type Experiment, type ExperimentTrade } from './experiment.ts';
+import { timedDecision, experimentHealth, netHistory, summarize, type Experiment, type ExperimentTrade } from './experiment.ts';
 
 const trade: ExperimentTrade = {
   arm: 'original', ticker: 'KXBTC15M-TEST', open: 0, signal: 1000, side: 'no', ask: 0.5, status: 'closed',
@@ -37,4 +37,30 @@ test('delayed worker, delayed samples, settlement grace and terminal states are 
   for (const phase of ['Complete', 'Stopped', 'Closed with pending outcomes'] as const) {
     assert.equal(experimentHealth({ ...run, phase }, 1000000000), phase);
   }
+});
+
+test('timed decisions are confined to a fresh current market and the inclusive window', () => {
+  const zero = summarize([]);
+  const timed: ExperimentTrade = { ...trade, arm: 'timed', status: 'missed', signal: 420000 };
+  function select(now: number, trades: ExperimentTrade[] = [], override: Partial<Experiment> = {}) {
+    return timedDecision({ start: 0, end: 604800000, updated: now, lastSample: now, phase: 'Observing',
+      summary: { timed: zero, original: zero, cap: zero }, missing: 0, limited: 0, completed: 0,
+      trades, ...override }, trade.ticker, 900000, now);
+  }
+  assert.match(String(select(419999)), /Waiting/);
+  assert.match(String(select(420000, [trade])), /Watching/);
+  assert.equal(select(420000, [timed]), timed);
+  const yes = { ...timed, signal: 720000, side: 'yes' as const };
+  assert.equal(select(720000, [yes]), yes);
+  assert.equal(select(720001, [yes]), yes);
+  assert.match(String(select(720001)), /closed/);
+  for (const signal of [419999, 720001]) {
+    assert.match(String(select(730000, [{ ...timed, signal }])), /unavailable/);
+  }
+  for (const override of [{ updated: 1000 }, { lastSample: null }, { lastSample: 1000 }, { phase: 'Stopped' as const }]) {
+    assert.match(String(select(500000, [timed], override)), /unavailable/);
+  }
+  assert.match(String(select(500000, [{ ...timed, ticker: 'OTHER' }])), /unavailable/);
+  assert.match(String(select(900000, [timed])), /No current/);
+  assert.match(String(timedDecision(null, trade.ticker, 900000, 500000)), /unavailable/);
 });
