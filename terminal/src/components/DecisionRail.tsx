@@ -1,3 +1,4 @@
+import { TimedDecision } from './TimedDecision';
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -20,6 +21,7 @@ import {
 import type { DemoScenarioId, EvaluatedDecision, RecordProvenance } from '../domain/types';
 
 interface DecisionRailProps {
+  experimentClock?: number;
   evaluated: EvaluatedDecision;
   provenance: RecordProvenance;
   demoScenario: DemoScenarioId;
@@ -29,6 +31,7 @@ interface DecisionRailProps {
 }
 
 export function DecisionRail({
+  experimentClock,
   evaluated,
   provenance,
   demoScenario,
@@ -89,49 +92,57 @@ export function DecisionRail({
     (demoScenario === 'stale_feed' || demoScenario === 'missing_reference') &&
     onRestoreFeed;
 
+  const banner = (
+    <div
+      data-testid="decision-banner"
+      className={`border rounded px-3 py-2.5 ${bannerConfig.bg}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <div className="text-[11px] font-medium text-[#98A9BC]">Paper decision</div>
+          <div
+            data-testid="displayed-recommendation"
+            className={`flex items-center gap-1.5 text-xl font-bold tracking-tight font-mono-tabular mt-0.5 ${bannerConfig.text}`}
+          >
+            <BannerIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>{rec}</span>
+          </div>
+          <div className="text-[11px] text-[#98A9BC] mt-0.5">{bannerConfig.subtitle}</div>
+        </div>
+
+        {canRestoreDemoFault && (
+          <button
+            type="button"
+            onClick={onRestoreFeed}
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#1D2B3B] hover:bg-[#27394F] text-[#E8EEF5] border border-[#334861] rounded-sm transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <RefreshCw className="w-3 h-3" aria-hidden="true" />
+            Restore feed
+          </button>
+        )}
+      </div>
+
+      <p
+        data-testid="decision-reason"
+        className="text-[12.5px] leading-snug text-[#E8EEF5] mt-2 pt-2 border-t border-[#1F2D3D]/80"
+      >
+        {evaluated.primaryReason}
+      </p>
+    </div>
+  );
+
   return (
     <aside
       aria-label="Paper decision engine readout"
       className="h-full bg-[#111923] border border-[#1F2D3D] rounded flex flex-col justify-between p-3.5 gap-3"
     >
       <div className="space-y-3">
-        {/* Primary Recommendation Readout */}
-        <div
-          data-testid="decision-banner"
-          className={`border rounded px-3 py-2.5 ${bannerConfig.bg}`}
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="text-[11px] font-medium text-[#98A9BC]">Paper decision</div>
-              <div
-                data-testid="displayed-recommendation"
-                className={`flex items-center gap-1.5 text-xl font-bold tracking-tight font-mono-tabular mt-0.5 ${bannerConfig.text}`}
-              >
-                <BannerIcon className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span>{rec}</span>
-              </div>
-              <div className="text-[11px] text-[#98A9BC] mt-0.5">{bannerConfig.subtitle}</div>
-            </div>
-
-            {canRestoreDemoFault && (
-              <button
-                type="button"
-                onClick={onRestoreFeed}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium bg-[#1D2B3B] hover:bg-[#27394F] text-[#E8EEF5] border border-[#334861] rounded-sm transition-colors whitespace-nowrap cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" aria-hidden="true" />
-                Restore feed
-              </button>
-            )}
-          </div>
-
-          <p
-            data-testid="decision-reason"
-            className="text-[12.5px] leading-snug text-[#E8EEF5] mt-2 pt-2 border-t border-[#1F2D3D]/80"
-          >
-            {evaluated.primaryReason}
-          </p>
-        </div>
+        {experimentClock === undefined ? banner : (
+          <TimedDecision now={experimentClock} ticker={raw?.contract_ticker ?? ''}
+            close={Date.parse(raw?.close_time_utc ?? '')}>
+            {banner}
+          </TimedDecision>
+        )}
 
         {/* Shared Scale: Model UP vs YES Midpoint */}
         <div className="space-y-1.5">

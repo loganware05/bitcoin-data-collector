@@ -278,3 +278,8 @@ Run the BTC / 15 terminal profiles above, then `python3 terminal/tests/research_
 
 ### BTC / 15 locked comparison
 Run `python3 -m pytest tests/test_btc15_validation.py -q` and `python3 -m pytest tests/ -q`. The integration tests build synthetic journals and labels in temporary directories. Check the [locked validation record](.agent/evidence/btc15-locked-validation/README.md) before interpreting results.
+
+### Timed decision (#66)
+Use the terminal and collector browser profiles above. The connected fixture exercises Space and Enter, a current-market YES at 8:00, ask, desktop and mobile layouts and return to the base decision. Verify timed.png and timed-mobile.png. Domain tests cover NO, misses, 3:00, invalid times, stale feeds, contract mismatches and rollover. Offline and replay must omit the switch.
+
+For #66, both 52-test profiles and both production fixture browser profiles passed, along with TypeScript and the production build. NorthStar flagged three existing inline type imports in server/experiment.ts. Arm, Experiment and ExperimentTrade are exported by the domain module and resolve under tsc. No dependency, server permission, recorder or order changes.
