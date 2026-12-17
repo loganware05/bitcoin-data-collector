@@ -184,3 +184,146 @@ def test_untrusted_export_never_matches(tmp_path, monkeypatch):
         ]:
             r = hist.refresh(db, dict(local=a), harvest(fact), START, END)
             assert r["combined"]["matched_contracts"] == 0
+
+
+@pytest.mark.parametrize(
+    "days,contracts,ok", [(13, 50, False), (14, 49, False), (14, 50, True)]
+)
+def test_shadow_thresholds(days, contracts, ok):
+    from kxbtc15m_label_shadow import reasons
+
+    assert (
+        not reasons(
+            dict(
+                verified_days=days,
+                matched_contracts=contracts,
+                conflicts=0,
+                conflicting_observations=0,
+            )
+        )
+    ) == ok
+
+
+def test_publication_replay_and_failure(tmp_path, monkeypatch):
+    import kxbtc15m_label_shadow as shadow
+
+    a, b, state = tmp_path / "local", tmp_path / "external", tmp_path / "store"
+    roots = dict(local=a, external=b)
+    start = shadow.slot(NOW)
+    end = start + timedelta(days=14)
+    facts = []
+    for i in range(50):
+        when = NOW + timedelta(days=i % 14) + hist.STEP * (i // 14)
+        facts.append(tick(a, monkeypatch, when, f"KXBTC15M-DEMO{i}"))
+    tick(b, monkeypatch, NOW, "KXBTC15M-DEMO0")
+    for i in range(14 * 96):
+        (a / f"kxbtc15m_tick_empty{i}.json").write_text(
+            json.dumps(
+                dict(
+                    series="KXBTC15M",
+                    timestamp=(start + hist.STEP * i).isoformat(),
+                    count=0,
+                    decisions=[],
+                    approved_for_execution=False,
+                )
+            )
+        )
+    h = harvest(*facts, at=end - timedelta(seconds=1))
+
+    def run():
+        return shadow.publish(state, roots, h, start, end, "synthetic")
+
+    first = run()
+    assert first["would_meet_floors"] and first["combined"]["matched_contracts"] == 50
+    second = run()
+    assert second["combined"] == first["combined"] and second["roots"] == first["roots"]
+    assert second["cached"] == dict(local=1394, external=1)
+    assert not shadow.read_report(state, end + timedelta(minutes=31))[
+        "would_meet_floors"
+    ]
+    assert not shadow.read_report(state, end - timedelta(seconds=1))[
+        "would_meet_floors"
+    ]
+    before = (state / "current.json").read_bytes()
+    original = shadow.atomic_json
+
+    def interrupt(path, data):
+        if path.name == "current.json":
+            raise OSError
+        original(path, data)
+
+    with monkeypatch.context() as mp:
+        mp.setattr(shadow, "atomic_json", interrupt)
+        with pytest.raises(OSError):
+            run()
+    assert (state / "current.json").read_bytes() == before
+    assert not shadow.read_report(state, end)["would_meet_floors"]
+    b.rename(tmp_path / "unmounted")
+    degraded = run()
+    assert "external_incomplete" in degraded["blocked"] and not b.exists()
+    assert degraded["last_complete_cutoff"] == end.isoformat()
+    (state / f"generation-{degraded['generation']}.json").write_bytes(b"{}")
+    assert shadow.read_report(state, end)["blocked"] == ["unavailable"]
+
+
+def test_shadow_command(tmp_path, monkeypatch):
+    import subprocess, sys
+
+    folder = tmp_path / "local"
+    tick(folder, monkeypatch)
+    captured = tmp_path / "pages.json"
+    captured.write_text(
+        json.dumps(dict(first=dict(markets=[], next=None, received=NOW.isoformat())))
+    )
+    cmd = [
+        sys.executable,
+        str(Path(hist.__file__).with_name("kxbtc15m_label_shadow.py")),
+        "--local",
+        str(folder),
+        "--external",
+        str(tmp_path / "absent"),
+        "--pages",
+        str(captured),
+        "--state",
+        str(tmp_path / "store"),
+        "--start",
+        NOW.replace(minute=15).isoformat(),
+        "--cutoff",
+        END.isoformat(),
+        "--producer",
+        "fixture",
+    ]
+    summary = json.loads(subprocess.check_output(cmd))
+    assert not summary["would_meet_floors"] and not summary["approved_for_execution"]
+    assert "harvest_empty" in summary["blocked"]
+    assert summary["combined"]["missing_ranges"]
+
+
+def test_legacy_only_and_failed_refresh(tmp_path, monkeypatch):
+    import kxbtc15m_label_shadow as shadow
+
+    a, b = tmp_path / "a", tmp_path / "b"
+    m = tick(a, monkeypatch)
+    tick(b, monkeypatch)
+    for folder in [a, b]:
+        p = next(folder.glob("*.json"))
+        data = json.loads(p.read_bytes())
+        del data["decisions"][0]["observation_id"]
+        p.write_text(json.dumps(data))
+    for h in [
+        harvest(m),
+        hist.pages(lambda c: ([m], "cursor", END - timedelta(seconds=1))),
+    ]:
+        report = shadow.publish(
+            tmp_path / "out",
+            dict(local=a, external=b),
+            h,
+            shadow.slot(NOW),
+            END,
+            "fixture",
+        )
+        assert report["combined"]["matched_contracts"] == 0
+        assert report["combined"]["verified_days"] == 0
+        assert report["combined"]["legacy_join_rows_across_roots"] == 2
+        assert not report["would_meet_floors"]
+    assert "harvest_repeated_cursor" in report["blocked"]

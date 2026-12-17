@@ -288,3 +288,5 @@ For #66, both 52-test profiles and both production fixture browser profiles pass
 Run python -m pytest tests/test_btc15_tick_reader.py -q and python -m pytest tests/ -q. The fixture verifies damaged ticks are visible without touching source files. Stage 1 passed 239 tests, including the existing validation and monitor tests.
 
 Stage 2 uses tests/test_btc15_label_history.py. Exercise a real monitor with stub inputs, rolling pages, cutoff boundaries, conflicts, repairs, duplicate roots, staged legacy rows and transaction rollback. No exchange requests.
+
+Run the [offline label checks](docs/evidence/btc15-label-integrity/README.md) before evaluating the shadow report. No live adapter or rollout is included.

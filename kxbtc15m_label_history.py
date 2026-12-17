@@ -48,6 +48,8 @@ def history(folder: Path):
     ):
         raise ValueError("private local folder required")
     path = folder / "shadow-v1.sqlite"
+    if path.is_symlink() or (path.exists() and not path.is_file()):
+        raise ValueError("unsafe database")
     fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     os.close(fd)
     if not path.is_file() or path.stat().st_nlink != 1 or path.stat().st_mode & 0o077:
