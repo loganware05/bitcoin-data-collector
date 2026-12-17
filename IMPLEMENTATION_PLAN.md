@@ -1,57 +1,64 @@
-# BTC15 settlement label integrity
+# BTC15 research clock reliability
 
-**APPROVED by Captain 2026-12-16 Central** · NorthStar · btc15-label-integrity · December 16, 2026 Central
+**APPROVED by Captain 2026-12-16 Central** · NorthStar · btc15-clock-resilience · Follow-up to [trial #65](https://github.com/loganware05/bitcoin-data-collector/issues/65)
 
-## Decision requested
+## When to begin
 
-Approve three reviewable code changes and offline validation for [issue #31](https://github.com/loganware05/bitcoin-data-collector/issues/31). Proposed interpretation of the existing 50-label floor is **50 distinct finalized contracts with verified pre-close decisions**. Retain at least 14 distinct verified UTC decision days. Report legacy counts in parallel. This would change the unit of measurement. Implementation approval permits building and testing the new report in isolation. Activating it as a gate or replacing any production job requires a separate decision.
+Prepare now. Begin implementation only after Captain approval and documented closeout of #65. The fixed end is December 16, 2026 at 20:30 UTC. Confirm the writer has stopped, archive hashes and replay results are preserved, and any failed closeout has been documented and dispositioned. A timer expiring alone is insufficient. Never patch, reopen or extend the trial. Preserve uncovered windows even if the trial fails.
 
-Keep the active seven-day paper comparison, tracker, deployed dashboard, trading permissions, clocks and retired trial #65 untouched. No live API calls, bulk backfill, file moves, service changes, model training or new trial. No changes to the clock plan. Start from the latest merged default branch after checking drift from f2a09e0. The deployed labels checkout was 0dcd63f at diagnosis. Do not edit it in place.
+Review the closeout against this plan before coding. If it materially changes the diagnosis or required thresholds, return a revision to the Captain. Otherwise create a follow-up issue, tag a rollback checkpoint, and use an isolated feature branch and worktree off the then-current default branch. Reference baseline f2a09e0. No deployment, live network experiments, trial launch, trading changes, model integration, operating system clock updates or changes to existing observers are authorized.
 
-## Why the current result cannot be relied on
+## Evidence and goal
 
-The December 17 UTC local NorthStar diagnosis reproduced 564 matched ticks across 33 contracts and 43 across 18 using overlapping 1,000-market windows. The earlier count is a reconstruction. The harvester replaces previous output, counts repeated observations, and substitutes unjoined labels if the join is empty. Neither reconstructed window establishes 50 independent outcomes.
+On December 15 UTC, the final good check before the outage was 03:39:51. Thirty successive checks accepted zero sources. The audit gap ran from 03:54:48 to 04:09:03. The current harness probes three providers serially, discards error detail, exits when trust expires and advertises recording before initialization. Timings suggest timeouts. They cannot establish why each probe failed. Simultaneous provider failure may still cause a necessary pause.
 
-The external export last succeeded December 2. A zero-byte 19:53:49 UTC tick from that day reproduces the parse failure. Other damaged files may exist. Local fallback can overwrite the shared report. The installed validator credited 21 days while the merged validator found zero on the same 3,109 local decisions. Historical records lacking the required quote and identity fields remain unverified. Fresh decisions may be needed even after a successful repair.
+Keep acquisition off the event loop, preserve every existing trust check, make interruptions explainable and never display healthy recording without a fresh heartbeat. This clock describes research capture only. It does not certify the separate forward experiment, market feed or paper decisions.
 
-## PR 1 · Restore ingestion and surface gaps
+## PR A — bounded sampling and evidence
 
-- After approval open a linked follow-up issue, create a rollback tag and separate branch/worktree, start the budget ledger and record baseline revisions. Use a new isolated worktree and checkpoint for each subsequent change. Keep evidence local and redact source identifiers and paths in public summaries.
-- Introduce one shared tick reader for kxbtc15m_settlement_labels.py and scripts/execution-gate/kxbtc15m_validation_status.py. Preserve strict fixture behavior. In the operational reader accept bounded regular files below configured roots only. Detect empty, malformed, partial, oversized, unreadable, symlinked, wrong-series and invalid-schema inputs. Check stable metadata before and after reading. Retry changing files on the next scan.
-- Quarantine logically with root alias, relative identifier, size, digest where readable, observed time and reason. Never delete, rename or rewrite source data. Record unresolved files and gaps in the coverage denominator. A later valid replacement supersedes the rejection in a new generation while retaining the audit trail.
-- Inventory local and external roots independently. Track which were expected, mounted, scanned or missing. Do not create directories on an unmounted volume. Root failure, permission failure or an incomplete scan must produce visible degraded status. A successful local scan cannot erase external history or impersonate a complete combined scan.
-- Prove a synthetic zero-byte tick between two valid ticks yields two ingested ticks and one rejection. Exercise invalid UTF-8, broken JSON, wrong payload shape, interrupted writes, mount loss, permissions, and repaired files. Verify unchanged input hashes, no symlink traversal and idempotent rescans.
+1. Separate the future operator from the frozen local observe.py and supervisor.py. Build a version-controlled Python clock module with injected monotonic time, wall time and probe runner. Reuse the clock injection points in kxbtc15m_capture.py and the ordering guard in kxbtc15m_research.py. Document the wiring for a new, hash-pinned operator. Never commit the local harness wholesale, private configuration or trial data.
+2. Run one read-only SNTP probe per approved Apple, Cloudflare and Google source concurrently on a background worker. Use fixed executable and arguments, no shell or time-setting flags. Keep the two-second client timeout and four-second process limit. Use a shared monotonic deadline, reap children and discard late results. No overlapping rounds or blocked market reads. Publish one immutable snapshot at completion.
+3. Preserve the 180-second healthy cadence, finite absolute offset below 1 second, finite nonnegative uncertainty below 150 ms, at least two distinct acceptable providers, and spread strictly below 40 ms across all accepted samples. Use their median. Never cherry-pick two when three accepted sources disagree. Invalid rounds cannot refresh the last good timestamp. At most 900 seconds of trust, measured monotonically. Never fall back to unverified wall time.
+4. Record one bounded, owner-only entry per round with schema version, round number, source aliases, duration, offset and uncertainty when valid, result categories, consensus, sample age and transition reason. Distinguish deadline, process error, parse error, quality rejection, disagreement and insufficient samples. Only name a network cause when measured. Exclude raw output, commands, host addresses, credentials, market details and private paths. Keep diagnostics separate from the journal. Fail closed if required evidence cannot be recorded.
 
-## PR 2 · Preserve settlements and reconcile contracts
+## PR B — recovery and status
 
-- Inspect settlement_label_store.py for reuse only if its keys and record history support this series. Use an isolated owner-only local SQLite store, separate from all existing journals and tracker databases. Store immutable source versions, decisions, finalized market facts, match records, rejection history and generation metadata. Allow one writer. Stage and validate each generation before transactional publication.
-- In kxbtc15m_live_labels.py and the Kalshi client adapter distinguish request failures, partial pages, repeated cursors, page limits, empty results and exhausted history. Retain older finalized outcomes when the current page window moves. Record fetch coverage and unresolved intervals. No implicit historical reconstruction. Import prior exports into staging only, mark missing provenance explicitly, and retain original artifacts.
-- Match series and exact contract ticker, close time and strike. Check final status and authoritative YES/NO result, finite settlement fields and consistency with the contract rule. Record actual first receipt separately from exchange finalization. Follow kxbtc15m_validation.py label deadlines. Never infer historical availability from a later fetch. Unknown finalization or conflicting facts remain pending or excluded. Preserve revisions for audit and point-in-time replay.
-- Retain separate counts for raw fetched markets, distinct finalized contracts, unmatched outcomes, decision ticks, verified observations, unique matched contracts, conflicts and exclusions. Collapse repeated observation IDs and overlapping roots using kxbtc15m_evidence.py. Quarantine conflicting identities across roots. A contract contributes at most once regardless of tick count. Keep all ticks for diagnostics. Zero matches means zero eligible labels.
-- Test rolling pages, repeat scans, corrections, duplicate roots, ticker/strike/close conflicts, late receipts, missing outcomes, duplicate IDs and crash recovery. Reproduce 564/33 and 43/18 with synthetic data. Assert retention of prior facts and exact union by contract. Test a failed refresh retains the last complete generation with visible stale status. Benchmark incremental scans against the 15-minute schedule using a representative fixture.
+1. Start in Checking. Report Recording only after consensus, operator initialization and a confirmed journal heartbeat. A failed refresh with unexpired trust shows Degraded and the age of the last good sample. Proposed retry delays are 30, 60, 120 and then 180 seconds, capped at the fixed end. One retry owner, no tight supervisor loop. A successful round resets backoff.
+2. At expiry, absent initial consensus, backward corrected receipt time, or an unsafe clock discontinuity, block writes immediately, invalidate pending data and close the active feed. Do not clamp, relabel, backfill, or extend time. Check elapsed time across suspend and resume. Revalidate on ambiguous discontinuities. Keep the original registration, disk, stop and end guards independent of recovery. A bad clock must never postpone the hard stop.
+3. Resume only on fresh consensus, a timestamp at or after the last committed receipt and a new subscription and book snapshot. Record the interruption and resumption in the audit trail. Reuse existing replay-compatible reset markers. Preserve journal ordering and duplicate protection. Retain the last failure across process restarts. An expired registration stays stopped.
+4. Publish a small, atomic, versioned status file with separate clock state, recorder state, heartbeat age, last successful check, accepted source count, maximum spread, last failure and next retry. A crashed writer cannot leave a permanently healthy status. No SQLite access from monitoring.
 
-## PR 3 · Verified readiness and safe publication
+## PR C — local dashboard
 
-- Trace scripts/verdant/kxbtc15m_monitor.sh and kxbtc15m_labels.sh through their effective checkout, configured roots and output schema. The merged monitor already uses atomic_json. Test its output end to end with synthetic market and index inputs through the new reader, join and report. Verify envelope_valid, unique_verified, observation identity, quotes, timestamps, availability and eligibility. Never synthesize IDs or promote source-name-only records. Record producer and validator revisions.
-- Publish versioned per-root and combined reports with generation ID, UTC cutoff, scan and harvest completion, last successful refresh, freshness, rejected counts, missing ranges and explicit reasons for ineligibility. Use immutable artifacts and an atomic manifest pointer. Validate the entire generation before advancing it. Keep old reports and the existing gate unchanged during comparison. Readers must detect stale or mixed generations even if the writer crashes.
-- Proposed readiness requires both 14 verified UTC days and 50 distinct matched contracts from the same declared evidence interval. Count days from verified decisions only. Count contracts only after verified pre-close evidence and consistent finalized outcomes available by the cutoff. Report matched days separately. Block readiness for incomplete required roots, unknown coverage, unresolved integrity failures or stale refreshes. Propose a freshness limit of two scheduled refresh intervals (30 minutes), subject to Captain review before activation. Show why blocked and preserve all denominators. Keep execution denied.
-- Test 13/50, 14/49 and 14/50 boundaries, hundreds of ticks for one contract, zero joins, source-only legacy evidence, unknown availability, stale fallback and failed publication. Require the same result after two offline replays at a frozen cutoff, excluding operational timestamps. A legitimately negative readiness verdict can be a successful implementation.
+Expose an optional read-only clock summary through the existing local collector capability list in terminal/server/collector.ts. Read only an explicitly configured, bounded regular file under a trusted directory. Reject symlinks, malformed or future-dated values, wrong runs and stale status. Do not accept paths from a browser. No raw logs or source-level diagnostics over HTTP.
 
-## Validation, handoff and rollback
+Add “Research clock” near the Connected header with text, icon and accessible detail. Show Checking, Healthy, Degraded, Paused, Unavailable or Ended. Show the age and source count, plus a reason and retry time where applicable. Require an advancing heartbeat within 30 seconds for healthy recording against the existing 10-second heartbeat cadence. Refresh every 10 seconds while visible, expire stale results locally and cancel outstanding requests on mode changes. Hide when unconfigured, offline, in Demo or Replay. Preserve paper signals and tracker behavior.
 
-1. Use temporary directories and synthetic fixtures first. Run tests/test_kxbtc15m_verified_index_labels.py, tests/test_btc15_validation.py, new reader/store/integration tests and the full Python suite. Run repository static checks, shell syntax checks and offline wrapper smoke tests. Review privacy, leakage across cutoffs, storage permissions and rollback. No UI changes.
-2. NorthStar records tests, source revisions, redacted reconciliation counts, schema compatibility, runtime, and adversarial findings for each PR. Require review before merge. If authorized separately, audit read-only copies of both roots at a common cutoff, reconcile every excluded record, compare installed and proposed reports, and document residual coverage gaps. No readiness claim from fixtures.
-3. Deliver an operator runbook covering pinned rollout, fallback handling, snapshot hashes, restore rehearsal and post-deployment checks. Schedule no cutover during the active experiment. At a separately approved rollout, verify a newly emitted tick all the way to its final label before relying on the report. If live evidence is insufficient, keep collecting under existing permissions only.
-4. Before rollout, revert PRs in reverse order. After a separately approved rollout, stop only the new writer, restore the prior pinned configuration and report pointer, retain the new database and audit trail, and keep readiness blocked on invalid evidence. Never restore an old positive flag as proof.
+## Acceptance and rollback
+
+- With deterministic clocks and stub processes, demonstrate that three stalled probes consume one deadline plus bounded cleanup, targeting at most 4.5 seconds on the reference test host. Verify no leaked children, no stale late result, and continued ingestion while trust remains valid. Compare with the serial baseline. Do not promise better coverage during a total outage.
+- Exercise two good sources plus one timeout, one accepted source, three-way disagreement, malformed/nonfinite values, exact thresholds, wall-clock jumps, suspend, failed writes, restart, stale heartbeat, rollover and stop during recovery. Replay the incident sequence offline. Require zero writes outside trust, no timestamp regressions, no duplicate events, one clean recovery and an unchanged scheduled end. Reproduce replay twice on synthetic journals. Keep 183/192 windows and 95% bilateral depth as separate trial gates.
+- Run focused Python tests and the full regression suite, TypeScript checks, production build, normal and offline terminal tests, and synthetic browser checks. Capture desktop and mobile evidence for healthy, degraded, paused and stale states. Check keyboard, screen-reader labels, contrast, redaction, path safety and no execution endpoints. Verify old clients and unconfigured servers still work.
+- NorthStar review per PR covers adversarial timing, security, accessibility where applicable, release notes, operator runbook and rollback. Record evidence and a decision before progressing. Revert C, B, A in reverse order for unreleased code. For any future separately approved rollout, disable the new capability and restore the prior pinned release between runs only. Preserve archives and diagnostics. A new collection needs its own approval and registration.
 
 ## Autonomy budget
 
-Across all three changes allow 8 implementation iterations, 2 failed validation cycles, 360 active minutes and no purchases. Track usage in .agent/budgets/btc15-label-integrity.md after approval. Stop at the first limit and file a NorthStar Budget Stop Report. Generated suggestions below are advisory. No additional agents or expanded permissions are authorized.
-
+Across the three PRs, allow 8 implementation iterations, 2 failed validation cycles, 360 active minutes and no purchases. Start a NorthStar budget ledger on approval. Stop at the first limit, preserve evidence and write a Budget Stop Report. The generated appendix is advisory. It grants no delegation or execution authority.
 ## Required Capabilities
 
 Inferred from the objective and repository context.
 
+- react-component-development
+- typescript-ui
+- component-testing
+- keyboard-navigation-review
+- playwright-execution
+- e2e-testing
+- ui-evidence-capture
+- node-api-development
+- auth-boundary-enforcement
+- request-validation
+- server-integration-tests
 - python-service-development
 - ml-training
 - ml-evaluation
@@ -61,16 +68,16 @@ Inferred from the objective and repository context.
 - secrets-scan
 - injection-review
 - supply-chain-approval-gate
+- screen-reader-review
+- color-contrast-check
+- accessibility-evidence-capture
 - unit-test-execution
 - integration-test-execution
 - definition-of-done-validation
 - validation-evidence-capture
-- github-issue-create
-- github-pr-create
-- pr-description-assembly
 
 
-**Domains detected:** python, security, test, github
+**Domains detected:** react, playwright, node, python, security, accessibility, test
 
 **Security-sensitive:** yes
 
@@ -80,27 +87,27 @@ Approved Compass Skills ranked for this objective (deterministic matcher).
 
 | Skill | Score | Notes |
 |---|---:|---|
-| `security-review` | 0.5125 | lifecycle_stage=0.15 |
-| `dependency-supply-chain` | 0.4281 | lifecycle_stage=0.15 |
-| `python-ml` | 0.4125 | lifecycle_stage=0.15 |
-| `testing-validation` | 0.4125 | lifecycle_stage=0.15 |
-| `github-integration` | 0.3563 | lifecycle_stage=0.15 |
-| `pull-request-preparation` | 0.3281 | lifecycle_stage=0.15 |
-| `accessibility-review` | 0.3 | lifecycle_stage=0.15 |
+| `security-review` | 0.4667 | lifecycle_stage=0.15 |
+| `dependency-supply-chain` | 0.4167 | lifecycle_stage=0.15 |
+| `accessibility-review` | 0.3667 | lifecycle_stage=0.15 |
+| `node-engineering` | 0.3667 | lifecycle_stage=0.15 |
+| `python-ml` | 0.3667 | lifecycle_stage=0.15 |
+| `testing-validation` | 0.3667 | lifecycle_stage=0.15 |
+| `playwright-browser-validation` | 0.35 | lifecycle_stage=0.15 |
+| `react-engineering` | 0.35 | lifecycle_stage=0.15 |
 | `autonomy-budget` | 0.3 | lifecycle_stage=0.15 |
 | `capability-planning` | 0.3 | lifecycle_stage=0.15 |
 | `code-structure-cleanup` | 0.3 | lifecycle_stage=0.15 |
 | `docker-cloud` | 0.3 | lifecycle_stage=0.15 |
+| `github-integration` | 0.3 | lifecycle_stage=0.15 |
 | `harness-gc` | 0.3 | lifecycle_stage=0.15 |
 | `implementation-planning` | 0.3 | lifecycle_stage=0.15 |
 | `ios-engineering` | 0.3 | lifecycle_stage=0.15 |
 | `linear-integration` | 0.3 | lifecycle_stage=0.15 |
-| `node-engineering` | 0.3 | lifecycle_stage=0.15 |
 | `notion-integration` | 0.3 | lifecycle_stage=0.15 |
-| `playwright-browser-validation` | 0.3 | lifecycle_stage=0.15 |
 | `postgres-prisma` | 0.3 | lifecycle_stage=0.15 |
 | `project-overseer` | 0.3 | lifecycle_stage=0.15 |
-| `react-engineering` | 0.3 | lifecycle_stage=0.15 |
+| `pull-request-preparation` | 0.3 | lifecycle_stage=0.15 |
 | `repository-discovery` | 0.3 | lifecycle_stage=0.15 |
 | `review-fix-loop` | 0.3 | lifecycle_stage=0.15 |
 | `source-code-context` | 0.3 | lifecycle_stage=0.15 |
@@ -162,11 +169,11 @@ Informational readback from `.agent/knowledge/` (keyword search). **Does not alt
 
 | Item | Kind | Score | Title |
 |---|---|---:|---|
-| `know-adr-004` | decision | 0.1333 | ADR-004: Local issue/PR fallback when GitHub is unavailable |
-| `know-adr-005` | decision | 0.1333 | ADR-005: V0.2 adds GitHub Stage 1, React/Playwright Skills, and first hooks |
-| `know-adr-006` | decision | 0.1333 | ADR-006: V0.3 adds Node and Postgres/Prisma Skills |
-| `know-adr-014` | decision | 0.1333 | ADR-014: Critical hooks are fail-closed; autonomy budgets are ledger-backed (v1.2.0) |
-| `know-adr-016` | decision | 0.1333 | ADR-016: P2 evals, harness GC, sessions, supply-chain, soft-hook skips (v1.4.0) |
+| `know-adr-005` | decision | 0.1579 | ADR-005: V0.2 adds GitHub Stage 1, React/Playwright Skills, and first hooks |
+| `know-adr-014` | decision | 0.1579 | ADR-014: Critical hooks are fail-closed; autonomy budgets are ledger-backed (v1.2.0) |
+| `know-adr-015` | decision | 0.1579 | ADR-015: P1 phase commands, evidence matrix, multi-runtime pointers (v1.3.0) |
+| `know-exp-exp-fixture-contact-counter` | performance | 0.1579 | Experience exp-fixture-contact-counter (success) |
+| `know-adr-006` | decision | 0.1053 | ADR-006: V0.3 adds Node and Postgres/Prisma Skills |
 
 ## Performance Context
 
@@ -190,18 +197,20 @@ Informational readback from `kind: artifact` knowledge items. **Does not alter S
 
 ## Task Graph
 
-Execution order: task-discovery → task-architecture → task-impl-ml → task-validation → task-security-review → task-documentation
+Execution order: task-discovery → task-architecture → task-impl-frontend → task-impl-backend → task-impl-ml → task-validation → task-security-review → task-documentation
 
 | Task ID | Objective | Dependencies | Parallelizable |
 |---|---|---|---|
 | `task-discovery` | Discover repository structure, tooling, risks, and conventions | — | no |
 | `task-architecture` | Define components, contracts, data changes, and rollback strategy | task-discovery | no |
+| `task-impl-frontend` | Implement frontend/UI changes for the approved scope | task-architecture (hard) | yes |
+| `task-impl-backend` | Implement backend/API changes for the approved scope | task-architecture (hard) | yes |
 | `task-impl-ml` | Implement ML/data pipeline changes with reproducible experiments | task-architecture (hard) | yes |
-| `task-validation` | Run applicable validation layers and capture evidence | task-impl-ml (symlink) | no |
-| `task-security-review` | Review security-sensitive changes for auth, secrets, and injection risks | task-impl-ml (symlink) | yes |
+| `task-validation` | Run applicable validation layers and capture evidence | task-impl-frontend (symlink), task-impl-backend (symlink), task-impl-ml (symlink) | no |
+| `task-security-review` | Review security-sensitive changes for auth, secrets, and injection risks | task-impl-frontend (symlink), task-impl-backend (symlink), task-impl-ml (symlink) | yes |
 | `task-documentation` | Update project memory docs and completion records | task-validation, task-security-review | no |
 
-Machine artifact: `.agent/plans/btc15-label-integrity/task-graph.json`
+Machine artifact: `.agent/plans/btc15-clock-resilience/task-graph.json`
 
 ## Proposed Agent Configuration
 
@@ -211,12 +220,14 @@ One manifest per task. Reference profiles map to existing `.cursor/agents/` temp
 |---|---|---|---|---|
 | `task-discovery` | `repository-scout` | reasoning-strong | `repository-discovery`, `capability-planning`, `dependency-supply-chain` | Task 'task-discovery' requires [repo-structure-mapping, tooling-identification, convention-discovery]. Reference profile 'repository-scout' with model class 'reasoning-strong'. Selected Skills: [repository-discovery, capability-planning, dependency-supply-chain]. |
 | `task-architecture` | `architecture-agent` | reasoning-strong | `dependency-supply-chain`, `capability-planning`, `code-structure-cleanup` | Task 'task-architecture' requires [component-boundary-design, api-contract-definition, migration-rollback-strategy]. Reference profile 'architecture-agent' with model class 'reasoning-strong'. Selected Skills: [dependency-supply-chain, capability-planning, code-structure-cleanup]. |
+| `task-impl-frontend` | `implementation-agent` | coding-strong | `react-engineering`, `accessibility-review`, `autonomy-budget` | Task 'task-impl-frontend' requires [react-component-development, typescript-ui, component-testing, keyboard-navigation-review, accessibility-evidence-capture]. Reference profile 'implementation-agent' with model class 'coding-strong'. Selected Skills: [react-engineering, accessibility-review, autonomy-budget]. |
+| `task-impl-backend` | `implementation-agent` | coding-strong | `node-engineering`, `autonomy-budget`, `code-structure-cleanup` | Task 'task-impl-backend' requires [node-api-development, auth-boundary-enforcement, request-validation]. Reference profile 'implementation-agent' with model class 'coding-strong'. Selected Skills: [node-engineering, autonomy-budget, code-structure-cleanup]. |
 | `task-impl-ml` | `implementation-agent` | coding-strong | `python-ml`, `autonomy-budget`, `code-structure-cleanup` | Task 'task-impl-ml' requires [python-service-development, ml-training, ml-evaluation, experiment-reproducibility]. Reference profile 'implementation-agent' with model class 'coding-strong'. Selected Skills: [python-ml, autonomy-budget, code-structure-cleanup]. |
-| `task-validation` | `test-engineer` | coding-strong | `testing-validation`, `accessibility-review`, `dependency-supply-chain` | Task 'task-validation' requires [unit-test-execution, integration-test-execution, definition-of-done-validation, validation-evidence-capture]. Reference profile 'test-engineer' with model class 'coding-strong'. Selected Skills: [testing-validation, accessibility-review, dependency-supply-chain]. |
+| `task-validation` | `test-engineer` | coding-strong | `testing-validation`, `playwright-browser-validation`, `accessibility-review` | Task 'task-validation' requires [unit-test-execution, integration-test-execution, definition-of-done-validation, validation-evidence-capture, playwright-execution, e2e-testing, ui-evidence-capture]. Reference profile 'test-engineer' with model class 'coding-strong'. Selected Skills: [testing-validation, playwright-browser-validation, accessibility-review]. |
 | `task-security-review` | `security-reviewer` | reasoning-strong | `security-review`, `dependency-supply-chain`, `candidate-promotion` | Task 'task-security-review' requires [auth-review, authorization-review, secrets-scan, injection-review]. Reference profile 'security-reviewer' with model class 'reasoning-strong'. Selected Skills: [security-review, dependency-supply-chain, candidate-promotion]. |
 | `task-documentation` | `documentation-agent` | fast-iter | `pull-request-preparation`, `autonomy-budget`, `dependency-supply-chain` | Task 'task-documentation' requires [project-memory-update, progress-tracking, completion-reporting]. Reference profile 'documentation-agent' with model class 'fast-iter'. Selected Skills: [pull-request-preparation, autonomy-budget, dependency-supply-chain]. |
 
-Machine artifact: `.agent/plans/btc15-label-integrity/manifests.json`
+Machine artifact: `.agent/plans/btc15-clock-resilience/manifests.json`
 
 ## Evaluation Strategy
 
@@ -236,11 +247,11 @@ Capability planning quality for this plan is evaluated by:
 
 ## Learning Plan
 
-Retain under `.agent/plans/btc15-label-integrity/`:
+Retain under `.agent/plans/btc15-clock-resilience/`:
 
-- .agent/plans/btc15-label-integrity/resolve.json
-- .agent/plans/btc15-label-integrity/task-graph.json
-- .agent/plans/btc15-label-integrity/manifests.json
+- .agent/plans/btc15-clock-resilience/resolve.json
+- .agent/plans/btc15-clock-resilience/task-graph.json
+- .agent/plans/btc15-clock-resilience/manifests.json
 - Link to issue, branch, PR, tests, and evaluation evidence after execution
 
 Use execution evidence in Milestone 2+ to tune Skill confidence and routing.
