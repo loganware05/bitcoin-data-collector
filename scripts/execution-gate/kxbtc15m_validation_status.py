@@ -17,14 +17,14 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from kxbtc15m_evidence import envelope_valid, unique_verified
 from kxbtc15m_quotes import utc
+from kxbtc15m_tick_reader import strict_ticks
 
 
 def _load_ticks(decision_dir: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     if not decision_dir.is_dir():
         return rows
-    for path in sorted(decision_dir.glob("kxbtc15m_tick_*.json")):
-        payload = json.loads(path.read_text())
+    for name, payload in strict_ticks(decision_dir):
         valid = envelope_valid(payload)
         for d in payload.get("decisions") or []:
             item = dict(d)

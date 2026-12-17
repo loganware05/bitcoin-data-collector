@@ -13,15 +13,15 @@ from pathlib import Path
 from typing import Any
 
 from kxbtc15m_settlement_model import label_settlement_outcome
+from kxbtc15m_tick_reader import strict_ticks
 
 
 def load_ticks(decision_dir: Path) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
-    for path in sorted(decision_dir.glob("kxbtc15m_tick_*.json")):
-        payload = json.loads(path.read_text())
+    for name, payload in strict_ticks(decision_dir):
         for d in payload.get("decisions") or []:
             item = dict(d)
-            item["_tick_file"] = path.name
+            item["_tick_file"] = name
             item["_tick_timestamp"] = payload.get("timestamp")
             rows.append(item)
     return rows
