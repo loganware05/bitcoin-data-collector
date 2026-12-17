@@ -283,3 +283,6 @@ Run `python3 -m pytest tests/test_btc15_validation.py -q` and `python3 -m pytest
 Use the terminal and collector browser profiles above. The connected fixture exercises Space and Enter, a current-market YES at 8:00, ask, desktop and mobile layouts and return to the base decision. Verify timed.png and timed-mobile.png. Domain tests cover NO, misses, 3:00, invalid times, stale feeds, contract mismatches and rollover. Offline and replay must omit the switch.
 
 For #66, both 52-test profiles and both production fixture browser profiles passed, along with TypeScript and the production build. NorthStar flagged three existing inline type imports in server/experiment.ts. Arm, Experiment and ExperimentTrade are exported by the domain module and resolve under tsc. No dependency, server permission, recorder or order changes.
+
+## BTC15 label integrity
+Run python -m pytest tests/test_btc15_tick_reader.py -q and python -m pytest tests/ -q. The fixture verifies damaged ticks are visible without touching source files. Stage 1 passed 239 tests, including the existing validation and monitor tests.
