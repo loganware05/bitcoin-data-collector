@@ -1,3 +1,4 @@
+import { ResearchClock } from './components/ResearchClock';
 import { usePaper } from './state/usePaper';
 import { ArchivePicker } from './components/ArchivePicker';
 import { LiquidityMap } from './components/LiquidityMap';
@@ -41,6 +42,9 @@ export default function App() {
         healthSummary={snapshot.healthSummary}
         onOpenSettings={() => store.setSettingsModalOpen(true)}
       />
+
+      {local && store.dataMode === 'connected' && store.view === 'terminal'
+        && store.bridgeStatus.allowedEndpoints.includes('/research-clock') && <ResearchClock />}
 
       {/* Connected Mode Disabled Banner (never silently falls back to Demo) */}
       {store.view === 'terminal' && store.dataMode === 'connected' && !store.bridgeStatus.enabled && (

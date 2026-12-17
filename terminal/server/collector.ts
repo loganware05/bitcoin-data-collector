@@ -1,3 +1,4 @@
+import { clockReader } from './clock.ts';
 import { researchReader } from './research.ts';
 import { AmbiguousRun, type ExperimentReader } from './experiment.ts';
 import type { PaperTracker } from './paperTracker.ts';
@@ -106,6 +107,8 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
   const archive = createArchive(roots, clock);
   const paths = ['/archive', '/decision/latest', '/history', '/health'];
   const offline = process.env.BTC15_OFFLINE === '1';
+  const researchClock = clockReader(process.env, clock);
+  if (researchClock) paths.push('/research-clock');
   const research = researchReader(process.env, clock);
   if (research) paths.push('/research');
   if (!offline) paths.push('/market');
@@ -132,6 +135,10 @@ export function collectorRouter(roots: string[], clock = Date.now, market = crea
         return res.type('json').send(payload);
       }
       if (!paths.includes(req.path)) return res.sendStatus(404);
+      if (req.path === '/research-clock' && researchClock) {
+        try { return res.json(await researchClock()); }
+        catch { return res.sendStatus(503); }
+      }
       if (req.path === '/research' && research) {
         try { return res.json(await research()); }
         catch { return res.status(503).json({ error: 'Research unavailable.' }); }

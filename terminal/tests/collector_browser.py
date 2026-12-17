@@ -99,6 +99,18 @@ def inspect_archive(page, evidence):
     expect(history).to_have_count(0)
 
 
+def clock_fixture(temp, state, age=0):
+    folder = temp / ('c' * 32)
+    folder.mkdir(exist_ok=True)
+    status = dict(version=1, run='c'*32, state=state,
+                  updated=(CLOCK - timedelta(seconds=age)).isoformat(),
+                  last_success=(CLOCK - timedelta(seconds=age+20)).isoformat(),
+                  heartbeat_age=0, recorder='Paused' if state == 'Paused' else 'Recording',
+                  accepted=3 if state == 'Healthy' else 1, spread=.004 if state == 'Healthy' else None,
+                  failure=None if state == 'Healthy' else 'insufficient', retry_s=30)
+    (folder / 'status.json').write_text(json.dumps(status))
+
+
 def exercise(base, temp, ticks, evidence, public):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'))
@@ -106,11 +118,18 @@ def exercise(base, temp, ticks, evidence, public):
         errors = []
         page.on('pageerror', lambda exc: errors.append(str(exc)))
         page.add_init_script(f'Date.now = () => {NOW}')
+        clock_region = page.get_by_role('region', name='Research clock')
+        if public:
+            clock_fixture(temp, 'Healthy', 15)
+            with urlopen(base + '/api/bridge/research-clock') as response:
+                assert json.load(response)['state'] == 'Checking'
+            clock_fixture(temp, 'Healthy', 10)
         page.goto(base)
         expect(page.get_by_text('Local monitor', exact=True)).to_be_visible()
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,620.00')
         expect(page.get_by_test_id('demo-badge')).to_have_count(0)
         if public:
+            expect(clock_region).to_contain_text('Healthy')
             expect(page.get_by_test_id('spot-price')).to_have_text('$65,623.25')
             expect(page.get_by_role('table', name='YES bid depth')).to_contain_text('48¢')
             expect(page.get_by_role('table', name='NO bid depth')).to_contain_text('46¢')
@@ -204,6 +223,7 @@ def exercise(base, temp, ticks, evidence, public):
         expect(page.get_by_text('Forward experiment')).to_have_count(0)
         expect(tracker).to_have_count(0)
         expect(toggle).to_have_count(0)
+        expect(clock_region).to_have_count(0)
         upload = page.get_by_test_id('local-import-input')
         upload.set_input_files(str(artifact))
         expect(page.get_by_test_id('imported-badge')).to_be_visible()
@@ -217,6 +237,7 @@ def exercise(base, temp, ticks, evidence, public):
         page.get_by_role('button', name='Terminal', exact=True).click()
         page.get_by_role('button', name='Demo', exact=True).click()
         expect(page.get_by_test_id('demo-badge')).to_be_visible()
+        expect(clock_region).to_have_count(0)
         expect(page.get_by_text('Forward experiment')).to_have_count(0)
         expect(page.get_by_test_id('settlement-reference')).to_have_text('$94,352.18')
         page.get_by_role('button', name='Connected', exact=True).click()
@@ -226,6 +247,17 @@ def exercise(base, temp, ticks, evidence, public):
             expect(page.get_by_text('Public feeds unavailable')).to_be_visible(timeout=12000)
             expect(page.get_by_text('Settlement reference · sampled')).to_be_visible()
             expect(page.get_by_test_id('settlement-reference')).to_have_text('$65,625.15')
+        if public:
+            for state, age in [('Healthy', 9), ('Degraded', 5), ('Paused', 0), ('Unavailable', 35)]:
+                clock_fixture(temp, 'Healthy' if state == 'Unavailable' else state, age)
+                page.reload()
+                expect(clock_region).to_contain_text(state)
+                for width in [1440, 390]:
+                    page.set_viewport_size({'width': width, 'height': 920})
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                    clock_region.screenshot(path=evidence / f'clock-{state}-{width}.png')
+        else:
+            expect(clock_region).to_have_count(0)
         assert not errors, errors
         browser.close()
 
@@ -249,7 +281,8 @@ def main():
             port = sock.getsockname()[1]
         base = f'http://127.0.0.1:{port}'
         public = '--feeds' in sys.argv
-        env = dict(os.environ, KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port),
+        env = dict(os.environ, BTC15_CLOCK_ROOT=str(temp.resolve()), BTC15_CLOCK_RUN='c'*32,
+                   KXBTC15M_OUTPUT_DIR=str(ticks), PORT=str(port),
                    BTC15_OFFLINE='0' if public else '1', BTC15_PAPER_TRACKER='1',
                    BTC15_PAPER_DIR=str(temp / 'paper'), BTC15_EXPERIMENT_DIR=str(temp / 'experiment'))
         publish(temp / 'experiment', CLOCK, empty=True)
