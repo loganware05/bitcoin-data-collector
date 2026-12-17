@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import os
+import math
 from pathlib import Path
 import stat
 
@@ -29,6 +30,13 @@ def _object(pairs):
     if len(pairs) != len(result):
         raise ValueError("duplicate keys")
     return result
+
+
+def _number(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("nonfinite")
+    return value
 
 
 def _invalid(_):
@@ -60,7 +68,10 @@ def _read(directory, name, operational, known):
     digest = hashlib.sha256(raw).hexdigest()
     try:
         data = json.loads(
-            raw.decode("utf8"), object_pairs_hook=_object, parse_constant=_invalid
+            raw.decode("utf8"),
+            object_pairs_hook=_object,
+            parse_float=_number,
+            parse_constant=_invalid,
         )
     except (ValueError, RecursionError):
         return Tick(name, size, digest, reason="malformed" if raw else "empty")

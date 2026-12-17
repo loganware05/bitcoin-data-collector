@@ -102,3 +102,5 @@ PR 5 merged at 2bb716f. Captain approved #63. Implemented and exercised the offl
 
 ## BTC15 label integrity #68
 Stage 1 introduces bounded reads and logical quarantine for offline use. Legacy consumers remain strict. No deployed changes. Roll back each stage in reverse order.
+
+Stage 2 adds offline SQLite settlement history and generation-specific matches. The existing hourly Parquet cache lacks the required receipt and revision history. The shadow store is separate and uses injected pages only.
