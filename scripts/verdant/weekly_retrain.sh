@@ -41,6 +41,7 @@ if [[ -n "$SETTLEMENT_SINCE" ]]; then
 fi
 
 echo "=== Settlement EVAL (process A; no calibrator write) ==="
+# macOS /bin/bash is 3.2: empty array + set -u requires guarded expansion.
 "$PY" kalshi_settlement_eval.py \
   --mode eval \
   --scan-dir "$BTC_KALSHI_ROOT/hourly_outputs" \
@@ -48,7 +49,7 @@ echo "=== Settlement EVAL (process A; no calibrator write) ==="
   --cache-dir "$CACHE_DIR" \
   --batch-size "$SETTLEMENT_BATCH_SIZE" \
   --report-out "$REPORT_OUT" \
-  "${SINCE_ARGS[@]}"
+  ${SINCE_ARGS[@]+"${SINCE_ARGS[@]}"}
 
 if [[ "$SETTLEMENT_FIT_ENABLE" == "1" ]]; then
   echo "=== Settlement FIT (process B; from labeled cache only) ==="

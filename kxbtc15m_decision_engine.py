@@ -14,12 +14,14 @@ from kalshi_client import NormalizedMarket, liquidity_score, normalize_market
 from kxbtc15m_event_parser import ParsedKxbtc15mMarket, parse_kxbtc15m_market
 from kxbtc15m_evidence import VERSION, observation_id, verified
 from kxbtc15m_index_provider import SettlementIndexQuote, counts_as_edge_evidence
+from kxbtc15m_market_evidence import inspect_quote_evidence
 from kxbtc15m_quotes import MAX_SKEW, positive, snapshot, utc
 from kxbtc15m_settlement_model import (
     SettlementIndexSource,
     SettlementModelConfig,
     estimate_p_up_settlement,
 )
+from kxbtc15m_trace import build_decision_trace, structured_rejections
 
 Recommendation = Literal["BUY YES", "BUY NO", "NO TRADE"]
 
@@ -53,6 +55,10 @@ def build_decision_report(
     now: datetime | None = None,
     cfg: Kxbtc15mDecisionConfig | None = None,
     model_probability_up_override: float | None = None,
+    sequence: int | None = None,
+    monotonic_ns: int | None = None,
+    clock_offset_s: float | None = None,
+    producer_revision: str | None = None,
 ) -> dict[str, Any]:
     """Produce a KXBTC15M decision report. Missing inputs → NO TRADE."""
     cfg = cfg or Kxbtc15mDecisionConfig()
@@ -259,9 +265,11 @@ def build_decision_report(
         "counts_as_edge_evidence": trusted and not codes,
         "timestamp": now.isoformat(),
     }
+    book_evidence_issues = inspect_quote_evidence(market.raw)
     if report["counts_as_edge_evidence"]:
         report["observation_id"] = observation_id(report)
         if not verified(report):
+            report.pop("observation_id", None)
             report.update(
                 counts_as_edge_evidence=False,
                 recommendation="NO TRADE",
@@ -271,6 +279,49 @@ def build_decision_report(
                 reason="invalid_evidence",
                 reason_codes=["invalid_evidence"],
             )
+    final_codes = list(report["reason_codes"])
+    rejection_reasons = structured_rejections(
+        final_codes,
+        extra=[
+            item
+            for item in book_evidence_issues
+            if item["code"] not in ("missing_yes_ask", "missing_no_ask")
+        ],
+    )
+    quote_status = (
+        "verified"
+        if quote is not None
+        else ("unavailable" if not (market.raw or {}) else "rejected")
+    )
+    index_status = (
+        "verified"
+        if trusted
+        else ("unavailable" if settlement_index is None else "unverified")
+    )
+    try:
+        receipt_iso = utc(market_received).isoformat() if market_received is not None else now.isoformat()
+    except (ValueError, TypeError, OverflowError):
+        receipt_iso = now.isoformat()
+    report["rejection_reasons"] = rejection_reasons
+    report["trace"] = build_decision_trace(
+        contract_ticker=parsed.contract_ticker,
+        event_ticker=parsed.event_ticker,
+        strike=parsed.target_price,
+        event_time_utc=parsed.close_time_utc.isoformat() if parsed.close_time_utc else None,
+        source_observation_utc=quote["observed"] if quote else None,
+        index_observation_utc=observation.observed if trusted and observation else None,
+        receipt_utc=receipt_iso,
+        clock_offset_s=clock_offset_s,
+        sequence=sequence,
+        monotonic_ns=monotonic_ns,
+        quote_status=quote_status,
+        index_status=index_status,
+        observation_id=report.get("observation_id") if report["counts_as_edge_evidence"] else None,
+        book_evidence_issues=book_evidence_issues,
+        rejection_reasons=rejection_reasons,
+        producer_revision=producer_revision,
+        instrument=parsed.series,
+    )
     return report
 
 

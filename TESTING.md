@@ -64,7 +64,16 @@ python3 scripts/execution-gate/phase_b_kxbtc15m_paper_tick.py \
 
 ## Evidence location
 
-`.agent/evidence/kxbtc15m-decision-engine/`, `.agent/evidence/postfix-buy-no-calibration/`, `.agent/evidence/settlement-retrain-oom/`, `.agent/evidence/kalshi-predictive-roadmap/`, `.agent/evidence/execution-gate-evidence/`, `.agent/evidence/xrv-pilot-b-paper-continuity/`
+`.agent/evidence/btc15-verdant-pipeline/`, `.agent/evidence/kxbtc15m-decision-engine/`, `.agent/evidence/postfix-buy-no-calibration/`, `.agent/evidence/settlement-retrain-oom/`, `.agent/evidence/kalshi-predictive-roadmap/`, `.agent/evidence/execution-gate-evidence/`, `.agent/evidence/xrv-pilot-b-paper-continuity/`
+
+## BTC15 Verdant pipeline Stage 1 (#80)
+
+```bash
+python3 -m pytest tests/test_btc15_verdant_stage1.py tests/test_btc15_label_history.py -q
+bash -n scripts/verdant/weekly_retrain.sh scripts/verdant/kxbtc15m_monitor.sh scripts/verdant/kxbtc15m_labels.sh
+python3 scripts/verdant/btc15_release.py smoke
+python3 scripts/verdant/btc15_release.py inventory --checkout /Users/loganware/bitcoin-data-collector-kxbtc15m --ref c476e6943a3db2654db291c99a2ac47d85e3b3f2
+```
 
 ## Execution-gate harnesses (non-execution)
 

@@ -1,5 +1,11 @@
 # Progress
 
+## December 30 · BTC15 Verdant pipeline Stage 1 for #80
+
+Approved Stage 1 adds strict market-evidence validation (`kxbtc15m_market_evidence.py`), pre-filter decision traceability with deterministic tick deduplication and monotonic sidecar logging (`kxbtc15m_trace.py`, `kxbtc15m_decision_engine.py`, `kxbtc15m_monitor.py`), an isolated read-only pinned paper release builder/verifier/rollback tool (`scripts/verdant/btc15_release.py`), a SHA-256 inventory of the deployed `0dcd63f` checkout, and the macOS bash 3.2 `set -u` fix in `scripts/verdant/weekly_retrain.sh`. Full suite passed (314 tests). Existing LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched; deployment requires separate authorization. Stages 2–5 remain awaiting approval.
+
+[Evidence](.agent/evidence/btc15-verdant-pipeline/README.md) · [Deployment proposal](docs/plans/BTC15_VERDANT_STAGE1_DEPLOYMENT_PROPOSAL.md)
+
 ## December 14 · BTC / 15 input integrity for #53
 
 The approved first milestone adds strict quote, BRTI and consumer validation. Offline checks reproduce the original defects and verify corrected behavior. The existing feed may provide no usable quote timestamp. Keep activation and collection on hold pending independent feed evidence. Research PRs 2–6 remain proposals. The terminal tracker, both clocks, hourly scanner and current observer continue independently.
