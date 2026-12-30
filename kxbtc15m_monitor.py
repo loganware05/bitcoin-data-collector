@@ -7,6 +7,8 @@ Never places Kalshi orders.
 from __future__ import annotations
 
 import argparse
+import itertools
+import json
 import logging
 import os
 import time
@@ -20,8 +22,19 @@ from kxbtc15m_depth import atomic_json, capture
 from kxbtc15m_event_parser import is_kxbtc15m_market
 from kxbtc15m_evidence import VERSION, unique_verified
 from kxbtc15m_index_provider import resolve_index_cascade
+from kxbtc15m_market_evidence import inspect_quote_evidence
+from kxbtc15m_trace import (
+    TRACE_SCHEMA,
+    clock_corrected_receipt,
+    detect_producer_revision,
+    sanitize_clock_offset,
+    structured_rejections,
+    timestamp_precision,
+)
 
 logger = logging.getLogger(__name__)
+_SEQUENCE = itertools.count(1)
+MAX_ENVELOPE_CAPTURE_EVENTS = 16
 
 DEFAULT_POLL_SECONDS = 10.0
 MIN_POLL_SECONDS = 5.0
@@ -71,18 +84,46 @@ def monitor_once(
     snapshots_dir: Path | None = None,
     annualized_volatility: float | None = None,
     cfg: Kxbtc15mDecisionConfig | None = None,
+    sequence: int | None = None,
+    clock_offset_s: float | None = None,
+    producer_revision: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetch KXBTC15M markets once and write decision ticks."""
     cfg = cfg or Kxbtc15mDecisionConfig()
     output_dir.mkdir(parents=True, exist_ok=True)
+    tick_seq = next(_SEQUENCE) if sequence is None else int(sequence)
+    tick_mono_ns = time.monotonic_ns()
+    rev = producer_revision or detect_producer_revision()
     result = client.fetch_kxbtc15m_markets()
     market_received = datetime.now(UTC)
+    receipt_iso = market_received.isoformat()
     reports: list[dict[str, Any]] = []
-    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    ts = market_received.strftime("%Y%m%dT%H%M%SZ")
 
-    markets: list[NormalizedMarket] = [m for m in result.markets if is_kxbtc15m_market(m)]
-    if not markets and result.markets:
-        markets = list(result.markets)
+    # Capture every raw market event BEFORE series or quote filtering.
+    raw_markets = list(result.markets)
+    capture_events: list[dict[str, Any]] = []
+    for raw_market in raw_markets:
+        series_match = is_kxbtc15m_market(raw_market)
+        book_issues = inspect_quote_evidence(raw_market.raw)
+        event_codes = [] if series_match else ["filtered_non_series"]
+        capture_events.append(
+            {
+                "contract_ticker": raw_market.ticker,
+                "event_ticker": raw_market.event_ticker,
+                "accepted_series": series_match,
+                "has_yes_ask": raw_market.yes_ask is not None,
+                "has_no_ask": raw_market.no_ask is not None,
+                "has_orderbook": isinstance((raw_market.raw or {}).get("orderbook_fp"), dict),
+                "rejection_reasons": structured_rejections(event_codes, extra=book_issues),
+            }
+        )
+
+    markets: list[NormalizedMarket] = [m for m in raw_markets if is_kxbtc15m_market(m)]
+    series_fallback_used = False
+    if not markets and raw_markets:
+        markets = list(raw_markets)
+        series_fallback_used = True
 
     # One CF BRTI fetch per tick (soft-fail when unauthenticated / entitlement missing).
     index_start = time.monotonic()
@@ -98,7 +139,7 @@ def monitor_once(
         spot_proxy=spot_proxy,
         snapshots_dir=snapshots_dir,
     )
-    for market in markets:
+    for idx, market in enumerate(markets, start=1):
         report = build_decision_report(
             market=market,
             settlement_index=index.value,
@@ -108,6 +149,10 @@ def monitor_once(
             now=datetime.now(UTC),
             annualized_volatility=annualized_volatility,
             cfg=cfg,
+            sequence=sequence,
+            monotonic_ns=(tick_mono_ns + idx) if sequence is not None else None,
+            clock_offset_s=clock_offset_s,
+            producer_revision=rev,
         )
         if result.warnings:
             report["api_warnings"] = list(result.warnings)
@@ -116,7 +161,12 @@ def monitor_once(
     # Never resolve competing current contracts by list order.
     if len(reports) > 1:
         for report in reports:
+            report.pop("observation_id", None)
             report["reason_codes"].append("ambiguous_market")
+            report["rejection_reasons"] = structured_rejections(
+                report["reason_codes"],
+                extra=report.get("rejection_reasons"),
+            )
             report.update(
                 counts_as_edge_evidence=False,
                 recommendation="NO TRADE",
@@ -125,6 +175,37 @@ def monitor_once(
                 no_net_edge=None,
                 reason="ambiguous_market",
             )
+            if isinstance(report.get("trace"), dict):
+                report["trace"]["rejection_reasons"] = report["rejection_reasons"]
+                report["trace"]["observation_id"] = None
+
+    envelope_codes: list[str] = []
+    if not result.api_available:
+        envelope_codes.append("api_unavailable")
+    if not raw_markets:
+        envelope_codes.append("no_open_markets")
+    if len(reports) > 1:
+        envelope_codes.append("ambiguous_market")
+    envelope_rejections = structured_rejections(envelope_codes)
+
+    clean_offset = sanitize_clock_offset(clock_offset_s)
+    bounded_events = capture_events[:MAX_ENVELOPE_CAPTURE_EVENTS]
+    envelope_trace: dict[str, Any] = {
+        "schema": TRACE_SCHEMA,
+        "producer_revision": rev,
+        "receipt_utc": receipt_iso,
+        "clock_corrected_receipt_utc": clock_corrected_receipt(receipt_iso, clean_offset),
+        "clock_offset_s": clean_offset,
+        "timestamp_precision": timestamp_precision(receipt_iso),
+        "pre_filter_market_count": len(raw_markets),
+        "post_filter_market_count": sum(1 for e in capture_events if e["accepted_series"]),
+        "series_fallback_used": series_fallback_used,
+        "capture_events_truncated": len(capture_events) > MAX_ENVELOPE_CAPTURE_EVENTS,
+        "capture_events": bounded_events,
+    }
+    if sequence is not None:
+        envelope_trace["sequence"] = int(sequence)
+        envelope_trace["monotonic_ns"] = tick_mono_ns
 
     out = {
         "input_version": VERSION,
@@ -134,6 +215,8 @@ def monitor_once(
         "warnings": result.warnings,
         "count": len(reports),
         "decisions": reports,
+        "rejection_reasons": envelope_rejections,
+        "trace": envelope_trace,
         "approved_for_execution": False,
         "settlement_index_source": (
             reports[0]["settlement_index_source"] if len(reports) == 1 else "unavailable"
@@ -143,6 +226,32 @@ def monitor_once(
     }
     path = output_dir / f"kxbtc15m_tick_{ts}.json"
     atomic_json(path, out)
+    # Sidecar runtime trace preserves process-local monotonic sequence & full pre-filter events
+    # without breaking content-addressable SHA-256 deduplication of canonical tick files.
+    try:
+        trace_dir = output_dir / "trace_v1"
+        trace_dir.mkdir(parents=True, exist_ok=True)
+        sidecar_event = {
+            "schema": TRACE_SCHEMA,
+            "decision_file": path.name,
+            "producer_revision": rev,
+            "sequence": tick_seq,
+            "monotonic_ns": tick_mono_ns,
+            "receipt_utc": receipt_iso,
+            "clock_corrected_receipt_utc": clock_corrected_receipt(receipt_iso, clean_offset),
+            "clock_offset_s": clean_offset,
+            "pre_filter_market_count": len(raw_markets),
+            "post_filter_market_count": envelope_trace["post_filter_market_count"],
+            "series_fallback_used": series_fallback_used,
+            "capture_events": capture_events,
+            "rejection_reasons": envelope_rejections,
+            "observation_ids": [r.get("observation_id") for r in reports if r.get("counts_as_edge_evidence")],
+            "approved_for_execution": False,
+        }
+        with (trace_dir / "monitor_trace.jsonl").open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(sidecar_event, allow_nan=False) + "\n")
+    except (OSError, ValueError, TypeError):
+        logger.exception("Sidecar trace append failed after decision publication")
     if os.environ.get("KXBTC15M_CAPTURE_DEPTH") == "1":
         try:
             samples = []

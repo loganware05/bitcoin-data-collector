@@ -1,0 +1,214 @@
+{
+  "schema": "btc15.script.inventory.v1",
+  "generated_at": "2026-12-30T23:48:15.298106+00:00",
+  "checkout": "/Users/loganware/bitcoin-data-collector-kxbtc15m",
+  "head_revision": "0dcd63ff46eabe4c7fce853c31fe499cce9ea843",
+  "reference": "c476e6943a3db2654db291c99a2ac47d85e3b3f2",
+  "dirty_file_count": 97,
+  "files": [
+    {
+      "path": "kxbtc15m_monitor.py",
+      "exists": true,
+      "sha256": "ee9ea718efed48686a71c2d7dd02cfaee5f4800a9116208d626a9fe4ce10260a",
+      "size_bytes": 8953,
+      "ref_sha256": "1331938eb8fc4ab39e1ce69bf70de996d8f20a8ea5bb0b13f01b60f8b2f5b046",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_decision_engine.py",
+      "exists": true,
+      "sha256": "e7c23b5cc8d9ea6499d1d397bf8f15c450a0ba2c730fd6365c9a8bb5fe5d322b",
+      "size_bytes": 10493,
+      "ref_sha256": "1fe622d2371bd2eb987dbd70891f9891f5b55b7f638ff1a242fa6476bc9f3158",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_event_parser.py",
+      "exists": true,
+      "sha256": "f7776ab62e5021fcedc541a24042f2e4d030d8ec30c61ea5627f38d1b86c474f",
+      "size_bytes": 5818,
+      "ref_sha256": "6e7d5569c5f32bf0dec5fd3cafbad53b9a4d4f8e85867ef7881fa5910e6ed57f",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_evidence.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "be6a225a4ba9fd9403bc58002403b9231fce02d2edc890cfe1511a1531c3e38b",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_index_provider.py",
+      "exists": true,
+      "sha256": "5cff5b81fa87f0cb9a84c29242686f5f471924f65461f9120bc02c2889d04c61",
+      "size_bytes": 7875,
+      "ref_sha256": "c8f6bb48410ea511563279d3a70aafe330be4f24cd53e6513d820d8c4822ce56",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_market_evidence.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": null,
+      "matches_ref": null
+    },
+    {
+      "path": "kxbtc15m_quotes.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "72744d1455b422999bcedbdd324d9e9ace3d17305d40455b405a246f1c6210f2",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_trace.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": null,
+      "matches_ref": null
+    },
+    {
+      "path": "kxbtc15m_settlement_labels.py",
+      "exists": true,
+      "sha256": "c9f7e4387441ac4cc25c58da3d41820226778028b3368a1b411db6b0c194210d",
+      "size_bytes": 5856,
+      "ref_sha256": "04c884838eba292c2ffde62261a4d4177c5236745829a2479b0db73d935f64e0",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_live_labels.py",
+      "exists": true,
+      "sha256": "9d0318be6ce7c2f48bd7198e6f3309dce9da6effd05cd9a9f5df6b2741424dfb",
+      "size_bytes": 4225,
+      "ref_sha256": "9d0318be6ce7c2f48bd7198e6f3309dce9da6effd05cd9a9f5df6b2741424dfb",
+      "matches_ref": true
+    },
+    {
+      "path": "kxbtc15m_label_history.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "36ab0d8f7e31d63e37ed05c31505467815212f4582f687f540c6bd282b5e9b55",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_label_shadow.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "63f838247c953954ad6de3681b46c3fabf38ac70d5ec5820f6ac5c9e274f2c57",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_tick_reader.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "a54c076ec738cde4019d2e6e3a3248066ac305a84c10b8d47a32db8f3db80cc0",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_settlement_model.py",
+      "exists": true,
+      "sha256": "fbbcaee203f5d13f2b2f234e18f2a2e4cea2f11172f8a930a2a05ce52d431c38",
+      "size_bytes": 5356,
+      "ref_sha256": "fbbcaee203f5d13f2b2f234e18f2a2e4cea2f11172f8a930a2a05ce52d431c38",
+      "matches_ref": true
+    },
+    {
+      "path": "kxbtc15m_clock.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "04aeea2b78ce1552687681f5720be8190b449df188491fabbfa712f04e02c6f7",
+      "matches_ref": false
+    },
+    {
+      "path": "kxbtc15m_depth.py",
+      "exists": false,
+      "sha256": null,
+      "size_bytes": null,
+      "ref_sha256": "7c059b8bb34f1b12d81fc38c9c9769b1c4272fdf85c7d2d0d134c1a882b0d627",
+      "matches_ref": false
+    },
+    {
+      "path": "kalshi_client.py",
+      "exists": true,
+      "sha256": "c2cf776d0a84d8beba045934cded58cdf670060fecc18ec0c3226d87ed89ff82",
+      "size_bytes": 19988,
+      "ref_sha256": "035a26a0f4635914e05a40936c3e60316d387a657d70d1ee6033d7259b0fc992",
+      "matches_ref": false
+    },
+    {
+      "path": "scripts/verdant/kxbtc15m_monitor.sh",
+      "exists": true,
+      "sha256": "1ef51ab6f3de7a7b1b4dadc5b84a66108ff392b86c8dc02ded248197c6c41735",
+      "size_bytes": 1749,
+      "ref_sha256": "1ef51ab6f3de7a7b1b4dadc5b84a66108ff392b86c8dc02ded248197c6c41735",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/verdant/kxbtc15m_labels.sh",
+      "exists": true,
+      "sha256": "9c08cad61305750e28b64badc546a45cd47d1cfad99f8aec5e84e8309b45e318",
+      "size_bytes": 1381,
+      "ref_sha256": "9c08cad61305750e28b64badc546a45cd47d1cfad99f8aec5e84e8309b45e318",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/verdant/weekly_retrain.sh",
+      "exists": true,
+      "sha256": "cea7dab1ff75c8d20ae96fe2432d1cfe94ab75252807bd87fd3c5ba14326e81f",
+      "size_bytes": 2348,
+      "ref_sha256": "cea7dab1ff75c8d20ae96fe2432d1cfe94ab75252807bd87fd3c5ba14326e81f",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/verdant/env.sh",
+      "exists": true,
+      "sha256": "6cabbb0b0a32d476780b1658b4d39b8237440299e7719ca9f64b85a9b876b1df",
+      "size_bytes": 977,
+      "ref_sha256": "6cabbb0b0a32d476780b1658b4d39b8237440299e7719ca9f64b85a9b876b1df",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/verdant/hourly_scan.sh",
+      "exists": true,
+      "sha256": "8c61c3b3347dd63179f29db14f3dea1013d252bbb0ce16edea43c7be2a9b8ce0",
+      "size_bytes": 1032,
+      "ref_sha256": "8c61c3b3347dd63179f29db14f3dea1013d252bbb0ce16edea43c7be2a9b8ce0",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/verdant/snapshot_daemon.sh",
+      "exists": true,
+      "sha256": "472641d05ed8a5b634d5a79611f485c760257e4fe0d29e58619140f29578b676",
+      "size_bytes": 1160,
+      "ref_sha256": "472641d05ed8a5b634d5a79611f485c760257e4fe0d29e58619140f29578b676",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/execution-gate/paper_tick_daily.sh",
+      "exists": true,
+      "sha256": "74daa5ca487ee2422571617efad0f3d1c04223fd722d7d5fc8bc2512a72ea629",
+      "size_bytes": 3785,
+      "ref_sha256": "74daa5ca487ee2422571617efad0f3d1c04223fd722d7d5fc8bc2512a72ea629",
+      "matches_ref": true
+    },
+    {
+      "path": "scripts/execution-gate/paper_tick_kxbtc15m_daily.sh",
+      "exists": true,
+      "sha256": "dacb7c5ee34ec1f3344d31a899a322f5742d8929805dfeedc1194eac79f53b59",
+      "size_bytes": 4273,
+      "ref_sha256": "dacb7c5ee34ec1f3344d31a899a322f5742d8929805dfeedc1194eac79f53b59",
+      "matches_ref": true
+    }
+  ],
+  "drifted_count": 13,
+  "missing_count": 9,
+  "approved_for_execution": false,
+  "live_orders": "DENIED"
+}
