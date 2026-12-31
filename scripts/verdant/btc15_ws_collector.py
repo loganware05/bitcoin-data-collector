@@ -135,6 +135,45 @@ def _sids_for_tickers(sid_info: dict[int, dict[str, Any]], targets: set[str]) ->
     )
 
 
+def build_rotation_commands(
+    next_id: Any,
+    *,
+    channels: list[str],
+    sid_info: dict[int, dict[str, Any]],
+    to_add: list[str],
+    to_remove: list[str],
+    found: set[str],
+) -> tuple[list[dict[str, Any]], dict[int, list[str]]]:
+    """Build race-free slot-rotation commands: unsubscribe stale sids BEFORE re-subscribing.
+
+    Returns `(commands, pending_subs_map)`.
+    """
+    cmds: list[dict[str, Any]] = []
+    pending: dict[int, list[str]] = {}
+    stale_sids = _sids_for_tickers(sid_info, set(to_remove)) if to_remove else []
+    unsub_channels: set[str] = set()
+    if stale_sids:
+        cmds.append({"id": next_id(), "cmd": "unsubscribe", "params": {"sids": stale_sids}})
+        for s in stale_sids:
+            ch_name = sid_info.get(s, {}).get("channel")
+            if ch_name in ALLOWED_CHANNELS:
+                unsub_channels.add(str(ch_name))
+
+    found_sorted = sorted(found)
+    if unsub_channels and found_sorted:
+        ch_list = sorted(unsub_channels)
+        cid = next_id()
+        cmds.append(build_subscribe_command(cid, ch_list, found_sorted))
+        pending[cid] = list(found_sorted)
+
+    untouched_channels = [ch for ch in channels if ch not in unsub_channels]
+    if untouched_channels and to_add:
+        cid = next_id()
+        cmds.append(build_subscribe_command(cid, untouched_channels, list(to_add)))
+        pending[cid] = list(to_add)
+    return cmds, pending
+
+
 async def run_collector(
     *,
     host: str,
@@ -512,36 +551,17 @@ async def run_collector(
                                 if to_add or to_remove:
                                     validate_ws_subscription(host, channels, sorted(found))
                                     async with send_lock:
-                                        if to_add:
-                                            add_cmd = build_subscribe_command(next_id(), channels, to_add)
-                                            pending_subs[add_cmd["id"]] = list(to_add)
-                                            await ws.send(json.dumps(add_cmd))
-                                        if to_remove:
-                                            stale_sids = _sids_for_tickers(sid_info, set(to_remove))
-                                            if stale_sids:
-                                                await ws.send(
-                                                    json.dumps(
-                                                        {
-                                                            "id": next_id(),
-                                                            "cmd": "unsubscribe",
-                                                            "params": {"sids": stale_sids},
-                                                        }
-                                                    )
-                                                )
-                                                # Re-subscribe surviving tickers only on the channels unsubscribed.
-                                                surv_by_ch: dict[str, set[str]] = {}
-                                                for s in stale_sids:
-                                                    meta = sid_info.get(s, {})
-                                                    ch_name = meta.get("channel")
-                                                    if ch_name in ALLOWED_CHANNELS:
-                                                        for t in meta.get("tickers", []):
-                                                            if t in found:
-                                                                surv_by_ch.setdefault(ch_name, set()).add(t)
-                                                for ch_name, surv_set in sorted(surv_by_ch.items()):
-                                                    surv_list = sorted(surv_set)
-                                                    re_cmd = build_subscribe_command(next_id(), [ch_name], surv_list)
-                                                    pending_subs[re_cmd["id"]] = surv_list
-                                                    await ws.send(json.dumps(re_cmd))
+                                        rot_cmds, rot_pending = build_rotation_commands(
+                                            next_id,
+                                            channels=channels,
+                                            sid_info=sid_info,
+                                            to_add=to_add,
+                                            to_remove=to_remove,
+                                            found=found,
+                                        )
+                                        pending_subs.update(rot_pending)
+                                        for rcmd in rot_cmds:
+                                            await ws.send(json.dumps(rcmd))
                                     for removed in to_remove:
                                         proc.evict_ticker(removed)
                                     active_tickers = found
