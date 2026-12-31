@@ -99,6 +99,13 @@ python3 scripts/verdant/btc15_ws_recorder.py replay-check --input "$WS_JSONL" --
 python3 scripts/verdant/btc15_ws_recorder.py measure-storage --input "$WS_JSONL" --duration-seconds 60
 ```
 
+## BTC15 Verdant pipeline Stage 5 (#88)
+
+```bash
+python3 -m pytest tests/test_btc15_verdant_stage5.py -q
+python3 scripts/verdant/btc15_context_check.py check-schedule --now 2026-12-31T00:07:00Z --interval-seconds 900
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash
