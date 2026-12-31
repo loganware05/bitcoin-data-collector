@@ -75,6 +75,14 @@ python3 scripts/verdant/btc15_release.py smoke
 python3 scripts/verdant/btc15_release.py inventory --checkout /Users/loganware/bitcoin-data-collector-kxbtc15m --ref c476e6943a3db2654db291c99a2ac47d85e3b3f2
 ```
 
+## BTC15 Verdant pipeline Stage 2 (#82)
+
+```bash
+python3 -m pytest tests/test_btc15_verdant_stage2.py -q
+python3 scripts/verdant/btc15_settlement_sync.py status --state-dir "$PRIVATE_STATE"
+python3 scripts/verdant/btc15_settlement_sync.py history --state-dir "$PRIVATE_STATE" --ticker "$TICKER"
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash

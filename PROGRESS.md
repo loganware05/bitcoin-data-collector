@@ -1,5 +1,11 @@
 # Progress
 
+## December 30 · BTC15 Verdant pipeline Stage 2 for #82
+
+Approved Stage 2 adds the read-only finalized-page settlement adapter (`kxbtc15m_settlement_adapter.py`), incremental per-contract settlement store with late-correction history, good-generation preservation, and independent stale/failed status reporting (`kxbtc15m_settlement_store.py`), plus offline CLI (`scripts/verdant/btc15_settlement_sync.py`). Reuses merged `kxbtc15m_evidence`, `kxbtc15m_label_history`, and `kxbtc15m_tick_reader`. Full suite passed (321 tests). Live Stage 1 monitor, other LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched. Stages 3–5 remain awaiting approval.
+
+[Stage 2 evidence](.agent/evidence/btc15-verdant-pipeline/stage2-README.md)
+
 ## December 30 · BTC15 Verdant pipeline Stage 1 for #80
 
 Approved Stage 1 adds strict market-evidence validation (`kxbtc15m_market_evidence.py`), pre-filter decision traceability with deterministic tick deduplication and monotonic sidecar logging (`kxbtc15m_trace.py`, `kxbtc15m_decision_engine.py`, `kxbtc15m_monitor.py`), an isolated read-only pinned paper release builder/verifier/rollback tool (`scripts/verdant/btc15_release.py`), a SHA-256 inventory of the deployed `0dcd63f` checkout, and the macOS bash 3.2 `set -u` fix in `scripts/verdant/weekly_retrain.sh`. Full suite passed (314 tests). Existing LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched; deployment requires separate authorization. Stages 2–5 remain awaiting approval.
