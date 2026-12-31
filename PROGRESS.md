@@ -1,5 +1,11 @@
 # Progress
 
+## December 31 · BTC15 Verdant pipeline Stage 5 (#88) + live `stage4-87c6343` rollout
+
+All 5 stages of the BTC15 Verdant collection pipeline are now built. Live `com.verdant.btc-kalshi.kxbtc15m-monitor` rolled forward atomically to `stage4-87c6343` (`stage1-f33d639` preserved for rollback) and now receives verified `cf_benchmarks` BRTI (`index_status: "verified"`). Stage 5 adds the versioned causal context feed (`kxbtc15m_context_feed.py`) with normalized leakage exclusion, completed-bar checks, separate BTC15 verified outcome join, purged time-and-contract splits, train-only IEEE-754-safe scaling, reduced-feed benchmarking, and offline CLI (`scripts/verdant/btc15_context_check.py`), preserving the 24-hour workflow untouched. Full suite passed (335 tests). Live execution remains denied.
+
+[Stage 5 evidence](.agent/evidence/btc15-verdant-pipeline/stage5-README.md)
+
 ## December 30 · BTC15 `signed_brti` fix + Verdant pipeline Stage 4 (#86)
 
 Fixed `signed_brti(..., request_id="BRTI")` so Kalshi's live signed `/cfbenchmarks/values?id=BRTI` response (which omits echoed `id: "BRTI"`) parses verified 1s observations while preserving all conflict/freshness/avg_60s guards across `data`, `body`, and `row`. Added the read-only sequenced Kalshi WebSocket v2 order-book recorder (`kxbtc15m_ws_recorder.py`) writing into the Stage 3 UTC-partitioned spool with exact `tapered_deci_cent` math, strict sequence-gap/reset/stale-snapshot invalidation, and 1-second fillability VWAP reconstruction, plus offline CLI (`scripts/verdant/btc15_ws_recorder.py`). Full suite passed (331 tests). Live services, `#65` trial, paper clocks, and live-execution denial remain untouched.
