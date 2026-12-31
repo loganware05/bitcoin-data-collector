@@ -371,3 +371,46 @@ def test_partial_close_crash_recovery_drain_cap_and_evict(tmp_path: Path, monkey
     assert proc.book_at_or_before(ticker, t0) is None
     assert ticker not in proc._history and ticker not in proc._history_1s and 1 not in proc._books
 
+
+def test_build_rotation_commands_unsubscribes_before_resubscribing() -> None:
+    seq = iter([10, 11, 12, 13])
+    sid_info = {
+        1: {"channel": "orderbook_delta", "tickers": ["KXBTC15M-OLD", "KXBTC15M-KEEP"]},
+        2: {"channel": "ticker", "tickers": ["KXBTC15M-OLD"]},
+    }
+    cmds, pending = collector.build_rotation_commands(
+        lambda: next(seq),
+        channels=["orderbook_delta", "ticker"],
+        sid_info=sid_info,
+        to_add=["KXBTC15M-NEW"],
+        to_remove=["KXBTC15M-OLD"],
+        found={"KXBTC15M-KEEP", "KXBTC15M-NEW"},
+    )
+    # Must unsubscribe stale sids FIRST so Kalshi doesn't drop newly added tickers.
+    assert cmds[0] == {"id": 10, "cmd": "unsubscribe", "params": {"sids": [1, 2]}}
+    assert cmds[1] == {
+        "id": 11,
+        "cmd": "subscribe",
+        "params": {
+            "channels": ["orderbook_delta", "ticker"],
+            "market_tickers": ["KXBTC15M-KEEP", "KXBTC15M-NEW"],
+        },
+    }
+    assert len(cmds) == 2
+    assert pending == {11: ["KXBTC15M-KEEP", "KXBTC15M-NEW"]}
+
+    # Pure addition (no removals) sends only subscribe.
+    seq2 = iter([20])
+    cmds2, pending2 = collector.build_rotation_commands(
+        lambda: next(seq2),
+        channels=["orderbook_delta", "ticker"],
+        sid_info={1: {"channel": "orderbook_delta", "tickers": ["KXBTC15M-KEEP"]}},
+        to_add=["KXBTC15M-NEW"],
+        to_remove=[],
+        found={"KXBTC15M-KEEP", "KXBTC15M-NEW"},
+    )
+    assert len(cmds2) == 1
+    assert cmds2[0]["cmd"] == "subscribe"
+    assert pending2 == {20: ["KXBTC15M-NEW"]}
+
+
