@@ -421,7 +421,7 @@ class KalshiClient:
         except (RuntimeError, httpx.HTTPError, OSError, ValueError):
             # Exceptions can contain private request details.
             return SettlementIndexQuote(None, "unavailable", "cf_brti_fetch_failed")
-        quote = signed_brti(data, datetime.now(UTC))
+        quote = signed_brti(data, datetime.now(UTC), request_id="BRTI")
         self.cf_brti_source_time = quote.observed
         return quote
 

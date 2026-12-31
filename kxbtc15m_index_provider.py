@@ -64,16 +64,48 @@ def counts_as_edge_evidence(source, *, now=None, allow_fixture=None) -> bool:
         return False
 
 
-def signed_brti(data, received: datetime) -> SettlementIndexQuote:
-    """Parse the response to the client's signed, current BRTI request only."""
+def signed_brti(
+    data,
+    received: datetime,
+    *,
+    request_id: str | None = None,
+) -> SettlementIndexQuote:
+    """Parse the response to the client's signed, current BRTI request only.
+
+    Live Kalshi `GET /trade-api/v2/cfbenchmarks/values?id=BRTI` omits echoed
+    `id`/`instrument` inside the JSON body; callers that verified the request
+    URL and query parameter may pass `request_id="BRTI"`. Any echoed identifier
+    that conflicts with `"BRTI"` is still rejected.
+    """
     try:
         received = utc(received)
         body = data["data"]
         rows = body["payload"]
         if body.get("success") is False or data.get("success") is False:
             raise ValueError
+        if body.get("success") == 0 or data.get("success") == 0:
+            raise ValueError
         if not isinstance(rows, list):
             rows = [rows]
+        if not rows:
+            raise ValueError
+        request_bound = request_id == "BRTI"
+        bad_meta = (
+            "history",
+            "historical",
+            "revision",
+            "revised",
+            "is_revised",
+            "amended",
+            "settlement_value",
+            "expiration_value",
+            "avg_60s",
+            "average_60s",
+            "avg60s",
+            "last_60s_windowed_average_15min",
+            "error",
+            "errors",
+        )
         samples = {}
         for row in rows:
             for obj in (data, body, row):
@@ -81,21 +113,19 @@ def signed_brti(data, received: datetime) -> SettlementIndexQuote:
                     obj.get(k, "BRTI") != "BRTI" for k in ("id", "instrument", "index_id", "symbol")
                 ):
                     raise ValueError
-                if any(
-                    k in obj for k in ("history", "revision", "settlement_value", "expiration_value")
-                ):
+                if any(k in obj for k in bad_meta):
                     raise ValueError
-            if (
-                row.get("type", "value") != "value"
-                or any(
-                    k in row
-                    for k in ("avg_60s", "average_60s", "avg60s", "last_60s_windowed_average_15min")
-                )
-                or not any(
-                    obj.get("id") == "BRTI" or obj.get("instrument") == "BRTI"
-                    for obj in (row, body, data)
-                )
-            ):
+                if obj.get("success") is False or obj.get("success") == 0:
+                    raise ValueError
+                if obj.get("status") == "error":
+                    raise ValueError
+                if obj.get("type", "value") != "value":
+                    raise ValueError
+            echoed_brti = any(
+                obj.get("id") == "BRTI" or obj.get("instrument") == "BRTI"
+                for obj in (row, body, data)
+            )
+            if not echoed_brti and not request_bound:
                 raise ValueError
             t = row["time"]
             if type(t) in (int, float):
