@@ -106,6 +106,15 @@ python3 -m pytest tests/test_btc15_verdant_stage5.py -q
 python3 scripts/verdant/btc15_context_check.py check-schedule --now 2026-12-31T00:07:00Z --interval-seconds 900
 ```
 
+## BTC15 Live Read-Only WS v2 Pilot (#90)
+
+```bash
+python3 -m pytest tests/test_btc15_ws_pilot.py tests/test_btc15_verdant_stage3.py tests/test_btc15_verdant_stage4.py -q
+# Live bounded read-only pilot (sources ~/.config/kalshi/env quietly; approved_for_execution=false)
+set -a && source "$HOME/.config/kalshi/env" && set +a
+python3 scripts/verdant/btc15_ws_pilot.py --duration-seconds 60 --spool-dir "$PRIVATE_SPOOL"
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash
