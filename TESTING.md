@@ -83,6 +83,14 @@ python3 scripts/verdant/btc15_settlement_sync.py status --state-dir "$PRIVATE_ST
 python3 scripts/verdant/btc15_settlement_sync.py history --state-dir "$PRIVATE_STATE" --ticker "$TICKER"
 ```
 
+## BTC15 Verdant pipeline Stage 3 (#84)
+
+```bash
+python3 -m pytest tests/test_btc15_verdant_stage3.py -q
+python3 scripts/verdant/btc15_spool.py benchmark --records 200
+python3 scripts/verdant/btc15_spool.py verify --spool-dir "$PRIVATE_SPOOL"
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash

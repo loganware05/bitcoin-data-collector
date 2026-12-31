@@ -1,5 +1,11 @@
 # Progress
 
+## December 30 · BTC15 Verdant pipeline Stage 3 + live schema diagnostic (#84)
+
+Priority 1 live HTTP 200 diagnostic confirmed REST `/markets` carries no `quote_time` (only slot-open `updated_time`), while signed `/cfbenchmarks/values?id=BRTI` returns 3,600 fresh 1s samples rejected solely because Kalshi omits echoed `id: "BRTI"`. Approved Stage 3 adds the local UTC-partitioned append-only spool (`kxbtc15m_spool.py`) with persistent cross-process monotonic sequence, atomic segment close, SHA-256 manifests, low-disk/backpressure pauses, hash-verified SSD archival, and `kxbtc15m_tick_reader`-compatible export, plus CLI (`scripts/verdant/btc15_spool.py`). Full suite passed (326 tests). Live Stage 1 monitor, other LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched.
+
+[Live diagnostic](.agent/evidence/btc15-verdant-pipeline/live-schema-diagnostic-20261230.md) · [Stage 3 evidence](.agent/evidence/btc15-verdant-pipeline/stage3-README.md)
+
 ## December 30 · BTC15 Verdant pipeline Stage 2 for #82
 
 Approved Stage 2 adds the read-only finalized-page settlement adapter (`kxbtc15m_settlement_adapter.py`), incremental per-contract settlement store with late-correction history, good-generation preservation, and independent stale/failed status reporting (`kxbtc15m_settlement_store.py`), plus offline CLI (`scripts/verdant/btc15_settlement_sync.py`). Reuses merged `kxbtc15m_evidence`, `kxbtc15m_label_history`, and `kxbtc15m_tick_reader`. Full suite passed (321 tests). Live Stage 1 monitor, other LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched. Stages 3–5 remain awaiting approval.
