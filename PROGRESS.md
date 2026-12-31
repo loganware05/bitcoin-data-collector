@@ -1,5 +1,11 @@
 # Progress
 
+## December 31 · BTC15 live read-only WS v2 pilot (#90)
+
+Ran bounded live read-only Kalshi WS v2 pilots against `orderbook_delta` + `ticker` (zero `fill`/private channels, `approved_for_execution: false`). Fixed 4 live defects: `_sign_path("/trade-api/ws/v2")` double-prefix HTTP 401 (`kalshi_client.py`), `yes_dollars_fp`/`no_dollars_fp` + empty-book snapshots + ms `ts_ms` (`kxbtc15m_ws_recorder.py`), $O(N^2)$ active-segment re-scan via O(1) `_tail_max_sequence` + pre-validated `append_records_batch` (`kxbtc15m_spool.py`), and batched async writer (`scripts/verdant/btc15_ws_pilot.py`). Mid-slot Run 5 processed **43,852 frames (730.4 frames/sec)** in 60.0s with **0 gaps, 0 resets, 0 rejected frames, 5 SHA-256-verified closed segments**, `YES $0.680 / NO $0.330` live fillability, **~54.3 GB/day uncompressed → ~4.50 GB/day gzip-6 (12.06×)** (near-expiry Run 4: **321 MB/day gzip-6**). Adversarial review findings fixed. Live `stage4-87c6343` monitor, paper clocks, `#65`, and other LaunchAgents remain untouched.
+
+[WS v2 pilot evidence](.agent/evidence/btc15-verdant-pipeline/ws-pilot-20261231.md)
+
 ## December 31 · BTC15 Verdant pipeline Stage 5 (#88) + live `stage4-87c6343` rollout
 
 All 5 stages of the BTC15 Verdant collection pipeline are now built. Live `com.verdant.btc-kalshi.kxbtc15m-monitor` rolled forward atomically to `stage4-87c6343` (`stage1-f33d639` preserved for rollback) and now receives verified `cf_benchmarks` BRTI (`index_status: "verified"`). Stage 5 adds the versioned causal context feed (`kxbtc15m_context_feed.py`) with normalized leakage exclusion, completed-bar checks, separate BTC15 verified outcome join, purged time-and-contract splits, train-only IEEE-754-safe scaling, reduced-feed benchmarking, and offline CLI (`scripts/verdant/btc15_context_check.py`), preserving the 24-hour workflow untouched. Full suite passed (335 tests). Live execution remains denied.

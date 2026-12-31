@@ -306,10 +306,14 @@ class KalshiClient:
                 self.warnings.append(msg)
 
     def _sign_path(self, path: str) -> str:
-        """Full Trade API path used for signatures (no query string)."""
-        clean = path.split("?", 1)[0]
-        if clean.startswith(SIGN_PATH_PREFIX):
+        """Full Trade API path used for signatures (no query/fragment)."""
+        clean = urlsplit(path.strip()).path
+        if ".." in clean.split("/") or not clean:
+            raise ValueError("invalid_sign_path")
+        if clean == SIGN_PATH_PREFIX or clean.startswith(SIGN_PATH_PREFIX + "/"):
             return clean
+        if clean.rstrip("/") == "/trade-api/ws/v2":
+            return "/trade-api/ws/v2"
         # base_url may already end with /trade-api/v2
         base_path = urlsplit(self.cfg.base_url).path.rstrip("/") or SIGN_PATH_PREFIX
         if not clean.startswith("/"):

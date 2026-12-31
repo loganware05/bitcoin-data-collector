@@ -110,7 +110,7 @@ def _assert_no_execution_approval(obj: Any) -> None:
             if key == "approved_for_execution" and value is not False:
                 raise ValueError("execution_denied")
             _assert_no_execution_approval(value)
-    elif isinstance(obj, list):
+    elif isinstance(obj, (list, tuple)):
         for item in obj:
             _assert_no_execution_approval(item)
 
@@ -401,6 +401,59 @@ def _close_active_segment(spool_dir: Path, active_path: Path) -> dict[str, Any] 
     return manifest
 
 
+def _tail_max_sequence(seg_path: Path) -> int | None:
+    """Read the last `2 * MAX_RECORD_BYTES` of an active segment to recover `last_sequence` in O(1)."""
+    try:
+        fd = os.open(seg_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError:
+        return None
+    try:
+        st = _check_regular_fd(fd, seg_path, require_private=True)
+        size = st.st_size
+        if size <= 0:
+            return None
+        tail_len = min(size, 2 * MAX_RECORD_BYTES)
+        os.lseek(fd, size - tail_len, os.SEEK_SET)
+        chunks: list[bytes] = []
+        remaining = tail_len
+        while remaining > 0:
+            chunk = os.read(fd, remaining)
+            if not chunk:
+                break
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        data = b"".join(chunks)
+    finally:
+        os.close(fd)
+    max_seq: int | None = None
+    lines = data.split(b"\n")
+    # If we started mid-file, the first slice may be partial; skip it safely.
+    if size > tail_len and lines:
+        lines = lines[1:]
+    for raw in lines:
+        if not raw.strip():
+            continue
+        try:
+            obj = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+        if (
+            isinstance(obj, dict)
+            and obj.get("schema") == SPOOL_SCHEMA
+            and type(obj.get("sequence")) is int
+            and obj["sequence"] >= 0
+        ):
+            seq = obj["sequence"]
+            if max_seq is None or seq > max_seq:
+                max_seq = seq
+    if max_seq is None and size > tail_len:
+        # Rare fallback when trailing debris exceeds the tail window.
+        recs, _ = _parse_segment_lines(seg_path)
+        if recs:
+            max_seq = max(r["sequence"] for r in recs)
+    return max_seq
+
+
 def _load_or_recover_state(spool_dir: Path) -> dict[str, Any]:
     state = _read_json_safe(spool_dir / "state.json") or {}
     last_seq = state.get("last_sequence", 0)
@@ -410,23 +463,199 @@ def _load_or_recover_state(spool_dir: Path) -> dict[str, Any]:
     closed, active = _list_segment_files(spool_dir)
     for seg in closed:
         man = _read_json_safe(_manifest_path(seg))
-        if man and type(man.get("seq_end")) is int:
+        if man and type(man.get("seq_end")) is int and man["seq_end"] >= 0:
             last_seq = max(last_seq, man["seq_end"])
         else:
             # Recover sequence even when a crash occurred between rename and manifest write.
-            recs, _ = _parse_segment_lines(seg)
-            if recs:
-                last_seq = max(last_seq, max(r["sequence"] for r in recs))
+            tail_seq = _tail_max_sequence(seg)
+            if tail_seq is not None:
+                last_seq = max(last_seq, tail_seq)
     for act in active:
-        recs, _ = _parse_segment_lines(act)
-        if recs:
-            last_seq = max(last_seq, max(r["sequence"] for r in recs))
+        tail_seq = _tail_max_sequence(act)
+        if tail_seq is not None:
+            last_seq = max(last_seq, tail_seq)
 
     active_path = _validate_active_rel(spool_dir, state.get("active_segment"))
     active_rel = str(active_path.relative_to(spool_dir)) if active_path is not None else None
     if active_rel is None and active:
         active_rel = str(active[-1].relative_to(spool_dir))
     return {"last_sequence": last_seq, "active_segment": active_rel}
+
+
+def append_records_batch(
+    spool_dir: Path,
+    items: list[tuple[dict[str, Any], str | datetime | None]],
+    *,
+    min_free_bytes: int = DEFAULT_MIN_FREE_BYTES,
+    max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
+    max_pending_segments: int = DEFAULT_MAX_PENDING_SEGMENTS,
+    disk_free_fn: Callable[[Path], int] = _default_free_bytes,
+) -> list[dict[str, Any]]:
+    """Append a batch of records atomically with one lock/fsync per touched segment."""
+    if not items:
+        return []
+    prepared: list[tuple[dict[str, Any], datetime, str, str]] = []
+    for payload, recorded_at in items:
+        if not isinstance(payload, dict):
+            raise ValueError("payload_must_be_dict")
+        _assert_no_execution_approval(payload)
+        ts_dt = utc(recorded_at or datetime.now(UTC))
+        partition = _partition_for(ts_dt)
+        payload_digest = _sha256_bytes(_canonical_json(payload).encode("utf-8"))
+        # Pre-validate final serialized size (using a conservative seq placeholder) before any I/O.
+        probe_env = {
+            "schema": SPOOL_SCHEMA,
+            "sequence": 10**12 - 1,
+            "recorded_utc": ts_dt.isoformat(),
+            "partition": partition,
+            "payload_sha256": payload_digest,
+            "payload": payload,
+            "approved_for_execution": False,
+        }
+        probe_len = len((_canonical_json(probe_env) + "\n").encode("utf-8"))
+        if probe_len > MAX_RECORD_BYTES:
+            raise ValueError("record_too_large")
+        prepared.append((payload, ts_dt, partition, payload_digest))
+
+    envelopes: list[dict[str, Any]] = []
+    with _open_lock(spool_dir):
+        free_bytes = int(disk_free_fn(spool_dir))
+        if free_bytes < min_free_bytes:
+            meta = {"free_bytes": free_bytes, "min_free_bytes": min_free_bytes}
+            _write_status(spool_dir, "paused_low_disk", best_effort=True, **meta)
+            raise SpoolPausedError(
+                "paused_low_disk",
+                f"free_bytes={free_bytes} below reserve {min_free_bytes}",
+                meta,
+            )
+
+        closed, _ = _list_segment_files(spool_dir)
+        archived = _load_archived_map(spool_dir)
+        pending_count = sum(
+            1 for seg in closed if str(seg.relative_to(spool_dir)) not in archived
+        )
+        if pending_count >= max_pending_segments:
+            meta = {
+                "pending_segments": pending_count,
+                "max_pending_segments": max_pending_segments,
+            }
+            _write_status(spool_dir, "paused_backpressure", best_effort=True, **meta)
+            raise SpoolPausedError(
+                "paused_backpressure",
+                f"pending_segments={pending_count} reached cap {max_pending_segments}",
+                meta,
+            )
+
+        state = _load_or_recover_state(spool_dir)
+        seq = state["last_sequence"]
+        active_rel = state["active_segment"]
+        active_path = (spool_dir / active_rel) if active_rel else None
+        cur_size = 0
+        cur_partition: str | None = None
+        if active_path is not None and active_path.is_file():
+            cur_partition = str(active_path.parent.relative_to(spool_dir / "segments"))
+            cur_size = os.lstat(active_path).st_size
+
+        buf: list[bytes] = []
+
+        def _flush_buf() -> None:
+            nonlocal active_path, cur_size
+            if not buf or active_path is None:
+                return
+            existed = active_path.exists()
+            if existed:
+                _ensure_trailing_newline(active_path)
+            fd = os.open(active_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            with os.fdopen(fd, "ab") as stream:
+                _check_regular_fd(fd, active_path, require_private=True)
+                stream.write(b"".join(buf))
+                stream.flush()
+                os.fsync(fd)
+            if not existed:
+                _fsync_dir(active_path.parent)
+            cur_size = os.lstat(active_path).st_size
+            buf.clear()
+
+        for payload, ts_dt, partition, payload_digest in prepared:
+            if active_path is not None and (cur_partition != partition or cur_size >= max_segment_bytes):
+                _flush_buf()
+                _close_active_segment(spool_dir, active_path)
+                active_path = None
+                active_rel = None
+                cur_partition = None
+                cur_size = 0
+                pending_count += 1
+                if pending_count >= max_pending_segments:
+                    if envelopes:
+                        atomic_json(
+                            spool_dir / "state.json",
+                            {
+                                "last_sequence": seq,
+                                "active_segment": active_rel,
+                                "updated_utc": datetime.now(UTC).isoformat(),
+                                "approved_for_execution": False,
+                            },
+                        )
+                        _fsync_dir(spool_dir)
+                    meta = {
+                        "pending_segments": pending_count,
+                        "max_pending_segments": max_pending_segments,
+                        "committed_prefix": len(envelopes),
+                    }
+                    _write_status(spool_dir, "paused_backpressure", best_effort=True, **meta)
+                    raise SpoolPausedError(
+                        "paused_backpressure",
+                        f"pending_segments={pending_count} reached cap {max_pending_segments}",
+                        meta,
+                    )
+
+            seq += 1
+            if active_path is None:
+                part_dir = spool_dir / "segments" / partition
+                _ensure_private_dir(part_dir)
+                hour_stamp = ts_dt.strftime("%Y%m%dT%H")
+                seg_name = f"seg_{hour_stamp}_{seq:012d}.jsonl.active"
+                active_path = part_dir / seg_name
+                active_rel = _segment_rel(partition, seg_name)
+                cur_partition = partition
+                cur_size = 0
+
+            envelope = {
+                "schema": SPOOL_SCHEMA,
+                "sequence": seq,
+                "recorded_utc": ts_dt.isoformat(),
+                "partition": partition,
+                "payload_sha256": payload_digest,
+                "payload": payload,
+                "approved_for_execution": False,
+            }
+            line_bytes = (_canonical_json(envelope) + "\n").encode("utf-8")
+            if len(line_bytes) > MAX_RECORD_BYTES:
+                raise ValueError("record_too_large")
+            buf.append(line_bytes)
+            cur_size += len(line_bytes)
+            envelopes.append(envelope)
+
+        _flush_buf()
+        atomic_json(
+            spool_dir / "state.json",
+            {
+                "last_sequence": seq,
+                "active_segment": active_rel,
+                "updated_utc": datetime.now(UTC).isoformat(),
+                "approved_for_execution": False,
+            },
+        )
+        _fsync_dir(spool_dir)
+        _write_status(
+            spool_dir,
+            "healthy",
+            last_sequence=seq,
+            active_segment=active_rel,
+            free_bytes=free_bytes,
+            pending_segments=pending_count,
+        )
+    return envelopes
 
 
 def append_record(
@@ -947,6 +1176,7 @@ __all__ = [
     "DEFAULT_MAX_PENDING_SEGMENTS",
     "SpoolPausedError",
     "append_record",
+    "append_records_batch",
     "close_active_segment",
     "archive_closed_segments",
     "verify_spool",

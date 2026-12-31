@@ -202,6 +202,114 @@ def _parse_level_list(raw_levels: Any, *, fixed_dollars: bool) -> dict[int, Deci
     return out
 
 
+_MIN_EPOCH_S = 1_577_836_800  # 2020-01-01T00:00:00Z
+_MIN_EPOCH_MS = _MIN_EPOCH_S * 1000
+_KNOWN_SNAPSHOT_KEYS = frozenset(
+    {
+        "market_ticker",
+        "market_id",
+        "clock",
+        "ts",
+        "ts_ms",
+        "time",
+        "yes_dollars_fp",
+        "no_dollars_fp",
+        "yes_dollars",
+        "no_dollars",
+        "yes",
+        "no",
+    }
+)
+_SIDE_TOKEN_RE = re.compile(r"(?:^|_)(yes|no|bid|bids|ask|asks|level|levels|book|offers|sides)(?:$|_)", re.I)
+
+
+def _sanitize_numeric_str(value: Any) -> Any:
+    if isinstance(value, str):
+        s = value.strip()
+        if s.lower() in {"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"}:
+            return None
+        return s[:64]
+    return _sanitize_scalar(value)
+
+
+def _extract_source_ts_utc(msg: dict[str, Any], frame: dict[str, Any] | None = None) -> str | None:
+    """Extract highest-precision source timestamp (ms-accurate `ts_ms`/`time` preferred)."""
+    candidates: list[tuple[Any, str]] = [
+        (msg.get("ts_ms"), "ms"),
+        (msg.get("time"), "iso"),
+        (msg.get("ts"), "s_or_ms"),
+        (frame.get("sending_ts_ms") if isinstance(frame, dict) else None, "ms"),
+    ]
+    for raw_ts, mode in candidates:
+        if raw_ts is None or isinstance(raw_ts, bool):
+            continue
+        try:
+            if mode == "ms":
+                if type(raw_ts) not in (int, float) or not math.isfinite(raw_ts) or raw_ts < _MIN_EPOCH_MS:
+                    continue
+                return datetime.fromtimestamp(raw_ts / 1000, UTC).isoformat()
+            if mode == "s_or_ms" and type(raw_ts) in (int, float):
+                if not math.isfinite(raw_ts):
+                    continue
+                if raw_ts >= _MIN_EPOCH_MS:
+                    return datetime.fromtimestamp(raw_ts / 1000, UTC).isoformat()
+                if raw_ts >= _MIN_EPOCH_S:
+                    return datetime.fromtimestamp(raw_ts, UTC).isoformat()
+                continue
+            dt = utc(raw_ts)
+            if dt.timestamp() < _MIN_EPOCH_S:
+                continue
+            return dt.isoformat()
+        except (ValueError, TypeError, OverflowError, OSError):
+            continue
+    return None
+
+
+def _parse_snapshot_levels(msg: dict[str, Any]) -> tuple[dict[int, Decimal], dict[int, Decimal]]:
+    """Parse snapshot book levels from `_dollars_fp`, `_dollars`, or legacy cents fields."""
+    # Reject unrecognized side/book keys even when one valid side key is present.
+    unknown_side_keys = [
+        k for k in msg if isinstance(k, str) and k not in _KNOWN_SNAPSHOT_KEYS and _SIDE_TOKEN_RE.search(k)
+    ]
+    if unknown_side_keys:
+        raise ValueError("missing_snapshot_levels")
+
+    parsed_variants: list[tuple[dict[int, Decimal], dict[int, Decimal]]] = []
+    if "yes_dollars_fp" in msg or "no_dollars_fp" in msg:
+        parsed_variants.append(
+            (
+                _parse_level_list(msg.get("yes_dollars_fp"), fixed_dollars=True),
+                _parse_level_list(msg.get("no_dollars_fp"), fixed_dollars=True),
+            )
+        )
+    if "yes_dollars" in msg or "no_dollars" in msg:
+        parsed_variants.append(
+            (
+                _parse_level_list(msg.get("yes_dollars"), fixed_dollars=True),
+                _parse_level_list(msg.get("no_dollars"), fixed_dollars=True),
+            )
+        )
+    if "yes" in msg or "no" in msg:
+        parsed_variants.append(
+            (
+                _parse_level_list(msg.get("yes"), fixed_dollars=False),
+                _parse_level_list(msg.get("no"), fixed_dollars=False),
+            )
+        )
+    if not parsed_variants:
+        # Kalshi WS v2 omits empty side arrays on a genuinely empty book (non-empty market_id + clock >= 0).
+        mid = msg.get("market_id")
+        clk = msg.get("clock")
+        if isinstance(mid, str) and mid.strip() and type(clk) is int and clk >= 0:
+            return {}, {}
+        raise ValueError("missing_snapshot_levels")
+    yes_bids, no_bids = parsed_variants[0]
+    for alt_yes, alt_no in parsed_variants[1:]:
+        if alt_yes != yes_bids or alt_no != no_bids:
+            raise ValueError("conflicting_snapshot_units")
+    return yes_bids, no_bids
+
+
 class BookStreamProcessor:
     """Deterministic Kalshi WS v2 stream processor with strict sequence-gap & reset tracking."""
 
@@ -214,6 +322,11 @@ class BookStreamProcessor:
         self.gaps_detected: int = 0
         self.resets_recorded: int = 0
         self.rejected_frames: int = 0
+
+    def reset_sid(self, sid: int) -> None:
+        """Forget a subscription ID after an explicit unsubscribe so reused `sid` resets seq."""
+        if type(sid) is int and sid >= 0:
+            self._books.pop(sid, None)
 
     def _append_history(self, ticker: str, entry: dict[str, Any]) -> None:
         buf = self._history.setdefault(ticker, [])
@@ -347,7 +460,7 @@ class BookStreamProcessor:
             return self._handle_book_message(msg_type, frame, msg, rec_iso, clock_offset_s)
 
         if msg_type == "ticker":
-            return self._handle_ticker(msg, rec_iso, clock_offset_s)
+            return self._handle_ticker(msg, rec_iso, clock_offset_s, frame=frame)
 
         self.rejected_frames += 1
         safe_type = str(msg_type)[:48]
@@ -423,22 +536,7 @@ class BookStreamProcessor:
                     self.rejected_frames += 1
                     return self._invalidate_book(existing, rec_iso, "stale_snapshot_seq", clock_offset_s, seq)
             try:
-                has_fixed = "yes_dollars" in msg or "no_dollars" in msg
-                has_legacy = "yes" in msg or "no" in msg
-                if has_fixed and has_legacy:
-                    yes_f = _parse_level_list(msg.get("yes_dollars"), fixed_dollars=True)
-                    no_f = _parse_level_list(msg.get("no_dollars"), fixed_dollars=True)
-                    yes_l = _parse_level_list(msg.get("yes"), fixed_dollars=False)
-                    no_l = _parse_level_list(msg.get("no"), fixed_dollars=False)
-                    if yes_f != yes_l or no_f != no_l:
-                        raise ValueError("conflicting_snapshot_units")
-                    yes_bids, no_bids = yes_f, no_f
-                elif has_fixed:
-                    yes_bids = _parse_level_list(msg.get("yes_dollars"), fixed_dollars=True)
-                    no_bids = _parse_level_list(msg.get("no_dollars"), fixed_dollars=True)
-                else:
-                    yes_bids = _parse_level_list(msg.get("yes"), fixed_dollars=False)
-                    no_bids = _parse_level_list(msg.get("no"), fixed_dollars=False)
+                yes_bids, no_bids = _parse_snapshot_levels(msg)
             except ValueError as exc:
                 self.rejected_frames += 1
                 if existing is not None:
@@ -478,6 +576,7 @@ class BookStreamProcessor:
                 ticker=ticker,
                 sid=sid,
                 seq=seq,
+                source_ts_utc=_extract_source_ts_utc(msg, frame),
                 clock_offset_s=clock_offset_s,
                 baseline_established=True,
                 detail={"top": snap["top"], "yes_levels": len(yes_bids), "no_levels": len(no_bids)},
@@ -540,6 +639,7 @@ class BookStreamProcessor:
             ticker=ticker,
             sid=sid,
             seq=seq,
+            source_ts_utc=_extract_source_ts_utc(msg, frame),
             clock_offset_s=clock_offset_s,
             baseline_established=True,
             detail={
@@ -551,7 +651,14 @@ class BookStreamProcessor:
             },
         )
 
-    def _handle_ticker(self, msg: Any, rec_iso: str, clock_offset_s: float | None) -> dict[str, Any]:
+    def _handle_ticker(
+        self,
+        msg: Any,
+        rec_iso: str,
+        clock_offset_s: float | None,
+        *,
+        frame: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         if not isinstance(msg, dict):
             self.rejected_frames += 1
             return self._record_event(
@@ -569,31 +676,30 @@ class BookStreamProcessor:
                 clock_offset_s=clock_offset_s,
                 reason="invalid_ticker",
             )
-        source_ts: str | None = None
-        raw_ts = msg.get("ts") if msg.get("ts") is not None else msg.get("time")
-        if raw_ts is not None:
-            try:
-                if type(raw_ts) in (int, float):
-                    source_ts = datetime.fromtimestamp(
-                        raw_ts / 1000 if raw_ts >= 10**11 else raw_ts, UTC
-                    ).isoformat()
-                else:
-                    source_ts = utc(raw_ts).isoformat()
-            except (ValueError, TypeError, OverflowError, OSError):
-                source_ts = None
+        source_ts = _extract_source_ts_utc(msg, frame)
+        ev_sid = frame.get("sid") if isinstance(frame, dict) else None
+        ev_seq = frame.get("seq") if isinstance(frame, dict) else None
         return self._record_event(
             event_kind="ticker",
             received_utc=rec_iso,
             ticker=ticker,
+            sid=ev_sid if (type(ev_sid) is int and ev_sid >= 0) else None,
+            seq=ev_seq if (type(ev_seq) is int and ev_seq >= 0) else None,
             source_ts_utc=source_ts,
             clock_offset_s=clock_offset_s,
             detail={
-                "yes_bid_dollars": _sanitize_scalar(msg.get("yes_bid_dollars")),
-                "yes_ask_dollars": _sanitize_scalar(msg.get("yes_ask_dollars")),
-                "no_bid_dollars": _sanitize_scalar(msg.get("no_bid_dollars")),
-                "no_ask_dollars": _sanitize_scalar(msg.get("no_ask_dollars")),
-                "volume_fp": _sanitize_scalar(msg.get("volume_fp")),
-                "open_interest_fp": _sanitize_scalar(msg.get("open_interest_fp")),
+                "price_dollars": _sanitize_numeric_str(msg.get("price_dollars")),
+                "yes_bid_dollars": _sanitize_numeric_str(msg.get("yes_bid_dollars")),
+                "yes_ask_dollars": _sanitize_numeric_str(msg.get("yes_ask_dollars")),
+                "no_bid_dollars": _sanitize_numeric_str(msg.get("no_bid_dollars")),
+                "no_ask_dollars": _sanitize_numeric_str(msg.get("no_ask_dollars")),
+                "yes_bid_size_fp": _sanitize_numeric_str(msg.get("yes_bid_size_fp")),
+                "yes_ask_size_fp": _sanitize_numeric_str(msg.get("yes_ask_size_fp")),
+                "last_trade_size_fp": _sanitize_numeric_str(msg.get("last_trade_size_fp")),
+                "volume_fp": _sanitize_numeric_str(msg.get("volume_fp")),
+                "open_interest_fp": _sanitize_numeric_str(msg.get("open_interest_fp")),
+                "dollar_volume": _sanitize_scalar(msg.get("dollar_volume")),
+                "dollar_open_interest": _sanitize_scalar(msg.get("dollar_open_interest")),
             },
         )
 
