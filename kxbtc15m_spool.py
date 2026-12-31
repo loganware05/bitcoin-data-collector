@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import errno
 import fcntl
+import gzip
 import hashlib
 import json
 import os
@@ -25,6 +26,7 @@ import re
 import secrets
 import shutil
 import stat
+import zlib
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -41,7 +43,9 @@ DEFAULT_MAX_SEGMENT_BYTES = 8 * 1024 * 1024  # 8 MiB per segment
 DEFAULT_MAX_PENDING_SEGMENTS = 168  # 7 days of hourly segments before backpressure pause
 MAX_RECORD_BYTES = TICK_READER_LIMIT  # aligned with kxbtc15m_tick_reader.LIMIT (128 KiB)
 MAX_ARCHIVED_INDEX_BYTES = 32 * 1024 * 1024  # 32 MiB
-_SEG_NAME_RE = re.compile(r"^seg_\d{8}T\d{2}_\d{12}\.jsonl(\.active)?$")
+MAX_DECOMPRESSED_SEGMENT_BYTES = 128 * 1024 * 1024  # 128 MiB bomb cap per .jsonl.gz
+GZIP_COMPRESS_LEVEL = 6
+_SEG_NAME_RE = re.compile(r"^seg_\d{8}T\d{2}_\d{12}\.jsonl(\.active|\.gz)?$")
 
 
 class SpoolPausedError(RuntimeError):
@@ -163,21 +167,32 @@ def _read_json_safe(path: Path, *, max_bytes: int = 2 * 1024 * 1024) -> dict[str
 
 def _write_immutable_json(path: Path, payload: dict[str, Any]) -> None:
     data = (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+    tmp = path.parent / f".{path.name}.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+    created_tmp = False
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
-    except FileExistsError:
-        existing_fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(existing_fd, "rb") as stream:
-            _check_regular_fd(existing_fd, path, require_private=True)
-            existing = stream.read(len(data) + 1)
-        if existing != data:
-            raise ValueError(f"immutable_manifest_conflict:{path.name}")
-        return
-    with os.fdopen(fd, "wb") as stream:
-        stream.write(data)
-        stream.flush()
-        os.fsync(fd)
-    _fsync_dir(path.parent)
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        created_tmp = True
+        with os.fdopen(fd, "wb") as stream:
+            _check_regular_fd(fd, tmp, require_private=True)
+            stream.write(data)
+            stream.flush()
+            os.fsync(fd)
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            existing_fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(existing_fd, "rb") as stream:
+                _check_regular_fd(existing_fd, path, require_private=True)
+                existing = stream.read(len(data) + 1)
+            if existing != data:
+                raise ValueError(f"immutable_manifest_conflict:{path.name}")
+            return
+        tmp.unlink(missing_ok=True)
+        created_tmp = False
+        _fsync_dir(path.parent)
+    finally:
+        if created_tmp:
+            tmp.unlink(missing_ok=True)
 
 
 def _default_free_bytes(path: Path) -> int:
@@ -248,47 +263,81 @@ def _list_segment_files(spool_dir: Path) -> tuple[list[Path], list[Path]]:
     return sorted(closed), sorted(active)
 
 
-def _drain_to_newline(stream) -> None:
+def _drain_to_newline(stream, *, remaining_bytes: int | None = None, seg_name: str = "") -> int:
+    """Drain bytes up to the next newline while respecting optional gzip byte budget."""
+    consumed = 0
     while True:
-        chunk = stream.readline(65536)
-        if not chunk or chunk.endswith(b"\n"):
+        chunk_limit = 65536
+        if remaining_bytes is not None:
+            left = remaining_bytes - consumed
+            if left <= 0:
+                raise ValueError(f"decompressed_segment_too_large:{seg_name}")
+            chunk_limit = min(chunk_limit, left + 1)
+        chunk = stream.readline(chunk_limit)
+        if not chunk:
             break
+        consumed += len(chunk)
+        if remaining_bytes is not None and consumed > remaining_bytes:
+            raise ValueError(f"decompressed_segment_too_large:{seg_name}")
+        if chunk.endswith(b"\n"):
+            break
+    return consumed
 
 
 def _parse_segment_lines(path: Path, *, require_private: bool = True) -> tuple[list[dict[str, Any]], int]:
-    """Read valid JSONL records from a segment file using bounded line reads."""
+    """Read valid JSONL records from a `.jsonl`/`.jsonl.active`/`.jsonl.gz` segment (bounded)."""
     records: list[dict[str, Any]] = []
     bad = 0
+    is_gz = path.name.endswith(".gz")
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-    with os.fdopen(fd, "rb") as stream:
+    with os.fdopen(fd, "rb") as raw_stream:
         _check_regular_fd(fd, path, require_private=require_private)
-        while True:
-            raw_line = stream.readline(MAX_RECORD_BYTES + 1)
-            if not raw_line:
-                break
-            if len(raw_line) > MAX_RECORD_BYTES and not raw_line.endswith(b"\n"):
-                _drain_to_newline(stream)
-                bad += 1
-                continue
-            if len(raw_line) > MAX_RECORD_BYTES:
-                bad += 1
-                continue
-            if not raw_line.strip():
-                continue
-            try:
-                obj = json.loads(raw_line.decode("utf-8"))
-                if (
-                    isinstance(obj, dict)
-                    and obj.get("schema") == SPOOL_SCHEMA
-                    and type(obj.get("sequence")) is int
-                    and obj.get("approved_for_execution") is False
-                ):
-                    _assert_no_execution_approval(obj)
-                    records.append(obj)
-                else:
+        stream: Any = (
+            gzip.GzipFile(fileobj=raw_stream, mode="rb") if is_gz else raw_stream
+        )
+        decompressed_bytes = 0
+        try:
+            while True:
+                raw_line = stream.readline(MAX_RECORD_BYTES + 1)
+                if not raw_line:
+                    break
+                if is_gz:
+                    decompressed_bytes += len(raw_line)
+                    if decompressed_bytes > MAX_DECOMPRESSED_SEGMENT_BYTES:
+                        raise ValueError(f"decompressed_segment_too_large:{path.name}")
+                if len(raw_line) > MAX_RECORD_BYTES and not raw_line.endswith(b"\n"):
+                    rem = (MAX_DECOMPRESSED_SEGMENT_BYTES - decompressed_bytes) if is_gz else None
+                    decompressed_bytes += _drain_to_newline(
+                        stream, remaining_bytes=rem, seg_name=path.name
+                    )
                     bad += 1
-            except (ValueError, UnicodeDecodeError):
-                bad += 1
+                    continue
+                if len(raw_line) > MAX_RECORD_BYTES:
+                    bad += 1
+                    continue
+                if not raw_line.strip():
+                    continue
+                try:
+                    obj = json.loads(raw_line.decode("utf-8"))
+                    if (
+                        isinstance(obj, dict)
+                        and obj.get("schema") == SPOOL_SCHEMA
+                        and type(obj.get("sequence")) is int
+                        and obj.get("approved_for_execution") is False
+                    ):
+                        _assert_no_execution_approval(obj)
+                        records.append(obj)
+                    else:
+                        bad += 1
+                except (ValueError, UnicodeDecodeError):
+                    bad += 1
+        except (EOFError, zlib.error, OSError) as exc:
+            if is_gz:
+                raise ValueError(f"corrupt_gzip_segment:{path.name}") from exc
+            raise
+        finally:
+            if is_gz:
+                stream.close()
     return records, bad
 
 
@@ -358,7 +407,83 @@ def _ensure_trailing_newline(active_path: Path) -> bool:
         os.close(fd)
 
 
-def _close_active_segment(spool_dir: Path, active_path: Path) -> dict[str, Any] | None:
+def _compress_to_gzip_atomic(src: Path, dst: Path) -> tuple[str, int, str, int]:
+    """Compress `src` to `dst` (`.jsonl.gz`) atomically via temp + fsync + non-clobber replace.
+
+    Returns `(gz_sha256, gz_bytes, raw_sha256, raw_bytes)`.
+    """
+    if dst.exists() or dst.is_symlink():
+        raise FileExistsError(f"closed_segment_already_exists:{dst.name}")
+    tmp = dst.parent / f".{dst.name}.tmp.{os.getpid()}.{secrets.token_hex(8)}"
+    created_tmp = False
+    raw_hasher = hashlib.sha256()
+    raw_bytes = 0
+    try:
+        src_fd = os.open(src, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(src_fd, "rb") as src_stream:
+            _check_regular_fd(src_fd, src, require_private=True)
+            dst_fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            created_tmp = True
+            with os.fdopen(dst_fd, "wb") as dst_raw:
+                _check_regular_fd(dst_fd, tmp, require_private=True)
+                with gzip.GzipFile(
+                    filename="",
+                    mode="wb",
+                    compresslevel=GZIP_COMPRESS_LEVEL,
+                    fileobj=dst_raw,
+                    mtime=0,
+                ) as gz_out:
+                    while True:
+                        chunk = src_stream.read(65536)
+                        if not chunk:
+                            break
+                        raw_hasher.update(chunk)
+                        raw_bytes += len(chunk)
+                        gz_out.write(chunk)
+                dst_raw.flush()
+                os.fsync(dst_fd)
+        if raw_bytes > MAX_DECOMPRESSED_SEGMENT_BYTES:
+            raise ValueError(f"decompressed_segment_too_large:{src.name}")
+        os.link(tmp, dst)
+        tmp.unlink(missing_ok=True)
+        created_tmp = False
+        _fsync_dir(dst.parent)
+        gz_sha = _sha256_file(dst, require_private=True)
+        gz_bytes = os.lstat(dst).st_size
+        return gz_sha, gz_bytes, raw_hasher.hexdigest(), raw_bytes
+    finally:
+        if created_tmp:
+            tmp.unlink(missing_ok=True)
+
+
+def _sha256_gzip_uncompressed(path: Path, *, require_private: bool = True) -> str:
+    """Stream-decompress a `.jsonl.gz` segment within the bomb cap and return its SHA-256."""
+    h = hashlib.sha256()
+    total = 0
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, "rb") as raw_stream:
+        _check_regular_fd(fd, path, require_private=require_private)
+        try:
+            with gzip.GzipFile(fileobj=raw_stream, mode="rb") as gz_in:
+                while True:
+                    chunk = gz_in.read(65536)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_DECOMPRESSED_SEGMENT_BYTES:
+                        raise ValueError(f"decompressed_segment_too_large:{path.name}")
+                    h.update(chunk)
+        except (EOFError, zlib.error, OSError) as exc:
+            raise ValueError(f"corrupt_gzip_segment:{path.name}") from exc
+    return h.hexdigest()
+
+
+def _close_active_segment(
+    spool_dir: Path,
+    active_path: Path,
+    *,
+    compress_closed: bool = False,
+) -> dict[str, Any] | None:
     """Atomically close one `.jsonl.active` segment without clobbering any existing closed file."""
     if not active_path.name.endswith(".active") or not _SEG_NAME_RE.fullmatch(active_path.name):
         raise ValueError(f"invalid_active_segment_name:{active_path.name}")
@@ -367,27 +492,41 @@ def _close_active_segment(spool_dir: Path, active_path: Path) -> dict[str, Any] 
     records, bad_lines = _parse_segment_lines(active_path)
     if not records:
         return None
-    closed_path = active_path.with_name(active_path.name[: -len(".active")])
-    if closed_path.exists() or closed_path.is_symlink():
-        raise FileExistsError(f"closed_segment_already_exists:{closed_path.name}")
+    base_name = active_path.name[: -len(".active")]
     fd = os.open(active_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     try:
         _check_regular_fd(fd, active_path, require_private=True)
         os.fsync(fd)
     finally:
         os.close(fd)
-    os.replace(active_path, closed_path)
-    _fsync_dir(closed_path.parent)
-    digest = _sha256_file(closed_path, require_private=True)
-    size = os.lstat(closed_path).st_size
+
+    if compress_closed:
+        closed_path = active_path.with_name(base_name + ".gz")
+        digest, size, raw_digest, raw_size = _compress_to_gzip_atomic(active_path, closed_path)
+        compression: str | None = "gzip"
+    else:
+        closed_path = active_path.with_name(base_name)
+        if closed_path.exists() or closed_path.is_symlink():
+            raise FileExistsError(f"closed_segment_already_exists:{closed_path.name}")
+        os.replace(active_path, closed_path)
+        _fsync_dir(closed_path.parent)
+        digest = _sha256_file(closed_path, require_private=True)
+        size = os.lstat(closed_path).st_size
+        raw_digest = digest
+        raw_size = size
+        compression = None
+
     rel_path = str(closed_path.relative_to(spool_dir))
     partition = str(closed_path.parent.relative_to(spool_dir / "segments"))
     manifest = {
         "schema": MANIFEST_SCHEMA,
         "segment": rel_path,
         "partition": partition,
+        "compression": compression,
         "sha256": digest,
         "byte_count": size,
+        "uncompressed_sha256": raw_digest,
+        "uncompressed_byte_count": raw_size,
         "row_count": len(records),
         "bad_lines": bad_lines,
         "seq_start": records[0]["sequence"],
@@ -398,11 +537,19 @@ def _close_active_segment(spool_dir: Path, active_path: Path) -> dict[str, Any] 
         "approved_for_execution": False,
     }
     _write_immutable_json(_manifest_path(closed_path), manifest)
+    if compress_closed:
+        # Remove uncompressed active file only AFTER closed .gz + manifest are durable.
+        active_path.unlink(missing_ok=True)
+        _fsync_dir(active_path.parent)
     return manifest
 
 
 def _tail_max_sequence(seg_path: Path) -> int | None:
     """Read the last `2 * MAX_RECORD_BYTES` of an active segment to recover `last_sequence` in O(1)."""
+    if seg_path.name.endswith(".gz"):
+        # Fail closed on corrupt/oversized unmanifested .gz segments rather than risking seq reuse.
+        recs, _ = _parse_segment_lines(seg_path)
+        return max((r["sequence"] for r in recs), default=None)
     try:
         fd = os.open(seg_path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
@@ -470,15 +617,74 @@ def _load_or_recover_state(spool_dir: Path) -> dict[str, Any]:
             tail_seq = _tail_max_sequence(seg)
             if tail_seq is not None:
                 last_seq = max(last_seq, tail_seq)
+    closed_names = {seg.name for seg in closed}
+    reconciled_active: list[Path] = []
+    quarantined_active: set[str] = set()
     for act in active:
         tail_seq = _tail_max_sequence(act)
         if tail_seq is not None:
             last_seq = max(last_seq, tail_seq)
+        base_name = act.name[: -len(".active")]
+        gz_sibling = act.with_name(base_name + ".gz")
+        if gz_sibling.name in closed_names and gz_sibling.is_file() and not gz_sibling.is_symlink():
+            # Reconcile partial-close crash leaving both .active and .gz on disk.
+            man = _read_json_safe(_manifest_path(gz_sibling))
+            rel_act = str(act.relative_to(spool_dir))
+            if (
+                man
+                and man.get("schema") == MANIFEST_SCHEMA
+                and type(man.get("seq_end")) is int
+                and (tail_seq is None or tail_seq <= man["seq_end"])
+                and _sha256_file(gz_sibling, require_private=True) == man.get("sha256")
+                and isinstance(man.get("uncompressed_sha256"), str)
+                and _sha256_gzip_uncompressed(gz_sibling, require_private=True) == man["uncompressed_sha256"]
+            ):
+                act.unlink(missing_ok=True)
+                _fsync_dir(act.parent)
+                continue
+            # Missing manifest or extra records past seq_end: never append back onto this .active.
+            if man is None:
+                recs, bad_lines = _parse_segment_lines(act)
+                raw_sha = _sha256_file(act, require_private=True)
+                raw_bytes = os.lstat(act).st_size
+                gz_raw_sha = _sha256_gzip_uncompressed(gz_sibling, require_private=True)
+                if recs and gz_raw_sha == raw_sha:
+                    gz_sha = _sha256_file(gz_sibling, require_private=True)
+                    gz_bytes = os.lstat(gz_sibling).st_size
+                    rel_gz = str(gz_sibling.relative_to(spool_dir))
+                    partition = str(gz_sibling.parent.relative_to(spool_dir / "segments"))
+                    rebuilt = {
+                        "schema": MANIFEST_SCHEMA,
+                        "segment": rel_gz,
+                        "partition": partition,
+                        "compression": "gzip",
+                        "sha256": gz_sha,
+                        "byte_count": gz_bytes,
+                        "uncompressed_sha256": raw_sha,
+                        "uncompressed_byte_count": raw_bytes,
+                        "row_count": len(recs),
+                        "bad_lines": bad_lines,
+                        "seq_start": recs[0]["sequence"],
+                        "seq_end": recs[-1]["sequence"],
+                        "first_ts_utc": recs[0]["recorded_utc"],
+                        "last_ts_utc": recs[-1]["recorded_utc"],
+                        "closed_utc": datetime.now(UTC).isoformat(),
+                        "approved_for_execution": False,
+                    }
+                    _write_immutable_json(_manifest_path(gz_sibling), rebuilt)
+                    act.unlink(missing_ok=True)
+                    _fsync_dir(act.parent)
+                    continue
+            quarantined_active.add(rel_act)
+            continue
+        reconciled_active.append(act)
 
     active_path = _validate_active_rel(spool_dir, state.get("active_segment"))
     active_rel = str(active_path.relative_to(spool_dir)) if active_path is not None else None
-    if active_rel is None and active:
-        active_rel = str(active[-1].relative_to(spool_dir))
+    if active_rel in quarantined_active:
+        active_rel = None
+    if active_rel is None and reconciled_active:
+        active_rel = str(reconciled_active[-1].relative_to(spool_dir))
     return {"last_sequence": last_seq, "active_segment": active_rel}
 
 
@@ -489,11 +695,14 @@ def append_records_batch(
     min_free_bytes: int = DEFAULT_MIN_FREE_BYTES,
     max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
     max_pending_segments: int = DEFAULT_MAX_PENDING_SEGMENTS,
+    compress_closed: bool = False,
     disk_free_fn: Callable[[Path], int] = _default_free_bytes,
 ) -> list[dict[str, Any]]:
     """Append a batch of records atomically with one lock/fsync per touched segment."""
     if not items:
         return []
+    if compress_closed and max_segment_bytes > MAX_DECOMPRESSED_SEGMENT_BYTES:
+        raise ValueError("max_segment_bytes_exceeds_decompressed_cap")
     prepared: list[tuple[dict[str, Any], datetime, str, str]] = []
     for payload, recorded_at in items:
         if not isinstance(payload, dict):
@@ -565,7 +774,7 @@ def append_records_batch(
             existed = active_path.exists()
             if existed:
                 _ensure_trailing_newline(active_path)
-            fd = os.open(active_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+            fd = os.open(active_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
             with os.fdopen(fd, "ab") as stream:
                 _check_regular_fd(fd, active_path, require_private=True)
                 stream.write(b"".join(buf))
@@ -579,7 +788,7 @@ def append_records_batch(
         for payload, ts_dt, partition, payload_digest in prepared:
             if active_path is not None and (cur_partition != partition or cur_size >= max_segment_bytes):
                 _flush_buf()
-                _close_active_segment(spool_dir, active_path)
+                _close_active_segment(spool_dir, active_path, compress_closed=compress_closed)
                 active_path = None
                 active_rel = None
                 cur_partition = None
@@ -666,11 +875,14 @@ def append_record(
     min_free_bytes: int = DEFAULT_MIN_FREE_BYTES,
     max_segment_bytes: int = DEFAULT_MAX_SEGMENT_BYTES,
     max_pending_segments: int = DEFAULT_MAX_PENDING_SEGMENTS,
+    compress_closed: bool = False,
     disk_free_fn: Callable[[Path], int] = _default_free_bytes,
 ) -> dict[str, Any]:
     """Append one record atomically to the UTC-hour-partitioned local spool."""
     if not isinstance(payload, dict):
         raise ValueError("payload_must_be_dict")
+    if compress_closed and max_segment_bytes > MAX_DECOMPRESSED_SEGMENT_BYTES:
+        raise ValueError("max_segment_bytes_exceeds_decompressed_cap")
     _assert_no_execution_approval(payload)
 
     ts_dt = utc(recorded_at or datetime.now(UTC))
@@ -713,7 +925,7 @@ def append_record(
             cur_partition = str(active_path.parent.relative_to(spool_dir / "segments"))
             cur_size = os.lstat(active_path).st_size
             if cur_partition != partition or cur_size >= max_segment_bytes:
-                _close_active_segment(spool_dir, active_path)
+                _close_active_segment(spool_dir, active_path, compress_closed=compress_closed)
                 active_path = None
 
         if active_path is None:
@@ -741,7 +953,7 @@ def append_record(
             raise ValueError("record_too_large")
 
         existed = active_path.exists()
-        fd = os.open(active_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fd = os.open(active_path, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
         with os.fdopen(fd, "ab") as stream:
             _check_regular_fd(fd, active_path, require_private=True)
             stream.write(line_bytes)
@@ -771,7 +983,7 @@ def append_record(
         return envelope
 
 
-def close_active_segment(spool_dir: Path) -> dict[str, Any] | None:
+def close_active_segment(spool_dir: Path, *, compress_closed: bool = False) -> dict[str, Any] | None:
     """Close the current active segment (if any) atomically with manifest."""
     with _open_lock(spool_dir):
         state = _load_or_recover_state(spool_dir)
@@ -779,7 +991,7 @@ def close_active_segment(spool_dir: Path) -> dict[str, Any] | None:
         if not active_rel:
             return None
         active_path = spool_dir / active_rel
-        manifest = _close_active_segment(spool_dir, active_path)
+        manifest = _close_active_segment(spool_dir, active_path, compress_closed=compress_closed)
         if manifest is None:
             return None
         atomic_json(
@@ -988,9 +1200,26 @@ def verify_spool(spool_dir: Path, *, archive_root: Path | None = None) -> dict[s
             errors.append(f"segment_has_bad_lines:{rel}")
             continue
         expected = man.get("sha256")
-        if _sha256_file(seg, require_private=True) != expected:
+        try:
+            actual_sha = _sha256_file(seg, require_private=True)
+        except (OSError, ValueError) as exc:
+            errors.append(f"local_read_error:{rel}:{type(exc).__name__}")
+            continue
+        if actual_sha != expected:
             errors.append(f"local_hash_mismatch:{rel}")
             continue
+        if man.get("compression") == "gzip" or seg.name.endswith(".gz"):
+            exp_raw = man.get("uncompressed_sha256")
+            if not isinstance(exp_raw, str) or not re.fullmatch(r"[0-9a-f]{64}", exp_raw):
+                errors.append(f"invalid_uncompressed_sha256:{rel}")
+                continue
+            try:
+                if _sha256_gzip_uncompressed(seg, require_private=True) != exp_raw:
+                    errors.append(f"local_uncompressed_hash_mismatch:{rel}")
+                    continue
+            except ValueError as exc:
+                errors.append(f"{exc}:{rel}")
+                continue
         verified_local += 1
 
         if archive_root is not None and rel in archived_map:
