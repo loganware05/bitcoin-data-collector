@@ -115,6 +115,15 @@ set -a && source "$HOME/.config/kalshi/env" && set +a
 python3 scripts/verdant/btc15_ws_pilot.py --duration-seconds 60 --spool-dir "$PRIVATE_SPOOL"
 ```
 
+## BTC15 Gzip-6 Spool, 1s Ring Buffer & Sustained WS v2 Collector (#92)
+
+```bash
+python3 -m pytest tests/test_btc15_ws_gzip_collector.py -q
+# Bounded live smoke (omit or pass 0 for sustained daemon mode; approved_for_execution=false)
+set -a && source "$HOME/.config/kalshi/env" && set +a
+python3 scripts/verdant/btc15_ws_collector.py --duration-seconds 60 --spool-dir "$PRIVATE_SPOOL"
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash

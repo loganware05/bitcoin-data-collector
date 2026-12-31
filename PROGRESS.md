@@ -1,5 +1,11 @@
 # Progress
 
+## December 31 · BTC15 gzip-6 spool, 1s ring buffer & sustained WS v2 collector (#92)
+
+Merged PR #91 (`8846530`). Added opt-in **gzip-6 closed-segment compression** with bomb cap and dual `sha256`/`uncompressed_sha256` manifest verification (`kxbtc15m_spool.py`), causal **1-second downsampled snapshot ring buffer** (`_history_1s`, forced invalidations, `evict_ticker`) (`kxbtc15m_ws_recorder.py`), and the sustained read-only **WS v2 collector** (`scripts/verdant/btc15_ws_collector.py`) with slot rotation, exponential reconnect backoff, `connection_reset` markers, serialized async SSD archival, and `compress_closed=True`. Live 60s smoke processed **70,582 frames (~1,176/sec)** with **0 gaps, 0 resets, 0 rejected frames, 8 `.jsonl.gz` segments (60.61 MB → 5.05 MB, 11.99×, 71.6 B/event, `spool_ok: true`)**. All adversarial review findings fixed. No LaunchAgent installed; live `stage4-87c6343`, paper clocks, `#65`, and `approved_for_execution: false` remain untouched.
+
+[Gzip collector evidence](.agent/evidence/btc15-verdant-pipeline/ws-gzip-collector-20261231.md)
+
 ## December 31 · BTC15 live read-only WS v2 pilot (#90)
 
 Ran bounded live read-only Kalshi WS v2 pilots against `orderbook_delta` + `ticker` (zero `fill`/private channels, `approved_for_execution: false`). Fixed 4 live defects: `_sign_path("/trade-api/ws/v2")` double-prefix HTTP 401 (`kalshi_client.py`), `yes_dollars_fp`/`no_dollars_fp` + empty-book snapshots + ms `ts_ms` (`kxbtc15m_ws_recorder.py`), $O(N^2)$ active-segment re-scan via O(1) `_tail_max_sequence` + pre-validated `append_records_batch` (`kxbtc15m_spool.py`), and batched async writer (`scripts/verdant/btc15_ws_pilot.py`). Mid-slot Run 5 processed **43,852 frames (730.4 frames/sec)** in 60.0s with **0 gaps, 0 resets, 0 rejected frames, 5 SHA-256-verified closed segments**, `YES $0.680 / NO $0.330` live fillability, **~54.3 GB/day uncompressed → ~4.50 GB/day gzip-6 (12.06×)** (near-expiry Run 4: **321 MB/day gzip-6**). Adversarial review findings fixed. Live `stage4-87c6343` monitor, paper clocks, `#65`, and other LaunchAgents remain untouched.

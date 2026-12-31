@@ -33,6 +33,7 @@ ALLOWED_CHANNELS = frozenset({"orderbook_delta", "ticker"})
 _TICKER_RE = re.compile(r"KXBTC15M-[A-Z0-9][A-Z0-9.-]{0,47}")
 _MAX_QTY_ABS = Decimal("1000000000")
 _MAX_HISTORY_PER_TICKER = 2000
+_MAX_1S_HISTORY_PER_TICKER = 3600
 
 WS_RECONNECT_POLICY: dict[str, float] = {
     "initial_backoff_s": 1.0,
@@ -313,11 +314,18 @@ def _parse_snapshot_levels(msg: dict[str, Any]) -> tuple[dict[int, Decimal], dic
 class BookStreamProcessor:
     """Deterministic Kalshi WS v2 stream processor with strict sequence-gap & reset tracking."""
 
-    def __init__(self, *, max_history_per_ticker: int = _MAX_HISTORY_PER_TICKER) -> None:
+    def __init__(
+        self,
+        *,
+        max_history_per_ticker: int = _MAX_HISTORY_PER_TICKER,
+        max_1s_history_per_ticker: int = _MAX_1S_HISTORY_PER_TICKER,
+    ) -> None:
         self._books: dict[int, _SidBook] = {}
         self._history: dict[str, list[dict[str, Any]]] = {}
+        self._history_1s: dict[str, list[dict[str, Any]]] = {}
         self._last_received: datetime | None = None
         self._max_history = max(1, int(max_history_per_ticker))
+        self._max_history_1s = max(1, int(max_1s_history_per_ticker))
         self.events_processed: int = 0
         self.gaps_detected: int = 0
         self.resets_recorded: int = 0
@@ -328,11 +336,33 @@ class BookStreamProcessor:
         if type(sid) is int and sid >= 0:
             self._books.pop(sid, None)
 
+    def evict_ticker(self, ticker: str) -> None:
+        """Evict expired/unsubscribed ticker state to keep sustained collector memory bounded."""
+        self._history.pop(ticker, None)
+        self._history_1s.pop(ticker, None)
+        for sid in [s for s, book in self._books.items() if book.ticker == ticker]:
+            self._books.pop(sid, None)
+
     def _append_history(self, ticker: str, entry: dict[str, Any]) -> None:
         buf = self._history.setdefault(ticker, [])
         buf.append(entry)
         if len(buf) > self._max_history:
             del buf[: len(buf) - self._max_history]
+
+        # Maintain a causal 1s downsampled ring buffer (first entry per UTC second,
+        # plus forced entries on snapshot/invalidation so breaks are never masked).
+        buf_1s = self._history_1s.setdefault(ticker, [])
+        event_kind = entry.get("event_kind")
+        force = event_kind != "orderbook_delta" or not entry.get("has_baseline")
+        if force or not buf_1s:
+            buf_1s.append(entry)
+        else:
+            prev_sec = int(utc(buf_1s[-1]["received_utc"]).timestamp())
+            cur_sec = int(utc(entry["received_utc"]).timestamp())
+            if cur_sec > prev_sec:
+                buf_1s.append(entry)
+        if len(buf_1s) > self._max_history_1s:
+            del buf_1s[: len(buf_1s) - self._max_history_1s]
 
     def _record_event(
         self,
@@ -704,12 +734,21 @@ class BookStreamProcessor:
         )
 
     def book_at_or_before(self, ticker: str, at_ts: str | datetime) -> dict[str, Any] | None:
-        """Return copy of latest continuous book state at or before `at_ts`, or None if broken."""
+        """Return copy of latest continuous book state at or before `at_ts`, or None if broken.
+
+        Consults exact history first; falls back to the causal 1s downsampled ring buffer
+        only when `at_ts` predates the exact history window.
+        """
         cutoff = utc(at_ts)
+        exact_buf = self._history.get(ticker, [])
         chosen: dict[str, Any] | None = None
-        for entry in self._history.get(ticker, []):
+        for entry in exact_buf:
             if utc(entry["received_utc"]) <= cutoff:
                 chosen = entry
+        if chosen is None and exact_buf and cutoff < utc(exact_buf[0]["received_utc"]):
+            for entry in self._history_1s.get(ticker, []):
+                if utc(entry["received_utc"]) <= cutoff:
+                    chosen = entry
         if chosen is None or not chosen.get("has_baseline"):
             return None
         return copy.deepcopy(chosen)
