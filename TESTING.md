@@ -91,6 +91,14 @@ python3 scripts/verdant/btc15_spool.py benchmark --records 200
 python3 scripts/verdant/btc15_spool.py verify --spool-dir "$PRIVATE_SPOOL"
 ```
 
+## BTC15 `signed_brti` fix + Stage 4 (#86)
+
+```bash
+python3 -m pytest tests/test_btc15_verdant_stage4.py -q
+python3 scripts/verdant/btc15_ws_recorder.py replay-check --input "$WS_JSONL" --spool-dir "$PRIVATE_SPOOL"
+python3 scripts/verdant/btc15_ws_recorder.py measure-storage --input "$WS_JSONL" --duration-seconds 60
+```
+
 ## Execution-gate harnesses (non-execution)
 
 ```bash

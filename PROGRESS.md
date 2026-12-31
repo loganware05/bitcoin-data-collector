@@ -1,5 +1,11 @@
 # Progress
 
+## December 30 · BTC15 `signed_brti` fix + Verdant pipeline Stage 4 (#86)
+
+Fixed `signed_brti(..., request_id="BRTI")` so Kalshi's live signed `/cfbenchmarks/values?id=BRTI` response (which omits echoed `id: "BRTI"`) parses verified 1s observations while preserving all conflict/freshness/avg_60s guards across `data`, `body`, and `row`. Added the read-only sequenced Kalshi WebSocket v2 order-book recorder (`kxbtc15m_ws_recorder.py`) writing into the Stage 3 UTC-partitioned spool with exact `tapered_deci_cent` math, strict sequence-gap/reset/stale-snapshot invalidation, and 1-second fillability VWAP reconstruction, plus offline CLI (`scripts/verdant/btc15_ws_recorder.py`). Full suite passed (331 tests). Live services, `#65` trial, paper clocks, and live-execution denial remain untouched.
+
+[Stage 4 evidence](.agent/evidence/btc15-verdant-pipeline/stage4-README.md)
+
 ## December 30 · BTC15 Verdant pipeline Stage 3 + live schema diagnostic (#84)
 
 Priority 1 live HTTP 200 diagnostic confirmed REST `/markets` carries no `quote_time` (only slot-open `updated_time`), while signed `/cfbenchmarks/values?id=BRTI` returns 3,600 fresh 1s samples rejected solely because Kalshi omits echoed `id: "BRTI"`. Approved Stage 3 adds the local UTC-partitioned append-only spool (`kxbtc15m_spool.py`) with persistent cross-process monotonic sequence, atomic segment close, SHA-256 manifests, low-disk/backpressure pauses, hash-verified SSD archival, and `kxbtc15m_tick_reader`-compatible export, plus CLI (`scripts/verdant/btc15_spool.py`). Full suite passed (326 tests). Live Stage 1 monitor, other LaunchAgents, `#65` trial, paper clocks, and live-execution denial remain untouched.
